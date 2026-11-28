@@ -71,7 +71,21 @@
 }
 
 @media print {
-  .no-print {
+  .no-print,
+  aside,
+  header {
     display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .print-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    margin: 0 !important;
   }
 }

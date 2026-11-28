@@ -285,76 +285,175 @@ export const MastersEmployeesModule: React.FC<MastersEmployeesModuleProps> = ({ 
           {showEmpForm && (
             <form
               onSubmit={handleCreateEmployee}
-              className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"
+              className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-5 text-xs"
             >
-              <div className="col-span-full text-sm font-semibold pb-2 border-b border-slate-100 dark:border-slate-800">
-                Enrol New Mill Employee (Auto-creates Leave Ledger &amp; Onboarding Checklist)
+              <div className="text-sm font-semibold pb-2 border-b border-slate-100 dark:border-slate-800">
+                Enrol New Mill Employee (Full Salary Breakup, Bank RTGS Details &amp; Auto Leave Ledger)
               </div>
-              <input required placeholder="Employee Code (e.g. MILL-012)" value={empForm.employeeCode} onChange={(e) => setEmpForm({ ...empForm, employeeCode: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
-              <input required placeholder="Ticket No (e.g. TKT-1012)" value={empForm.ticketNo} onChange={(e) => setEmpForm({ ...empForm, ticketNo: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
-              <input placeholder="Biometric Card No" value={empForm.cardNo} onChange={(e) => setEmpForm({ ...empForm, cardNo: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
-              <input required placeholder="First Name" value={empForm.firstName} onChange={(e) => setEmpForm({ ...empForm, firstName: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
-              <input placeholder="Last Name" value={empForm.lastName} onChange={(e) => setEmpForm({ ...empForm, lastName: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
-              <input placeholder="Mobile Number" value={empForm.mobileNo} onChange={(e) => setEmpForm({ ...empForm, mobileNo: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
-              <select value={empForm.departmentId} onChange={(e) => setEmpForm({ ...empForm, departmentId: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                {(masters?.departments || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-              <select value={empForm.designationId} onChange={(e) => setEmpForm({ ...empForm, designationId: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                {(masters?.designations || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-              <select value={empForm.categoryId} onChange={(e) => setEmpForm({ ...empForm, categoryId: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                {(masters?.categories || []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <select value={empForm.wageBasis} onChange={(e) => setEmpForm({ ...empForm, wageBasis: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                <option value="DAILY">DAILY WAGE</option>
-                <option value="PIECE_RATE">PIECE RATE</option>
-                <option value="MONTHLY">MONTHLY SALARY</option>
-              </select>
-              <input
-                type="number"
-                placeholder="Daily Rate (INR)"
-                value={empForm.dailyWageRate}
-                onChange={(e) => setEmpForm({ ...empForm, dailyWageRate: e.target.value })}
-                className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono"
-              />
-              <input
-                type="number"
-                placeholder="Monthly Gross (INR)"
-                value={empForm.monthlyGrossSalary}
-                onChange={(e) => {
-                  const gross = Number(e.target.value) || 0;
-                  const b = Math.round(gross * 0.5);
-                  const da = Math.round(gross * 0.2);
-                  const hra = Math.round(gross * 0.15);
-                  const conv = Math.round(gross * 0.05);
-                  const med = Math.round(gross * 0.05);
-                  const spec = Math.max(0, Math.round(gross - (b + da + hra + conv + med)));
-                  setEmpForm({
-                    ...empForm,
-                    monthlyGrossSalary: e.target.value,
-                    dailyWageRate: String(Math.round(gross / 26)),
-                    basicPay: String(b),
-                    daAllowance: String(da),
-                    hraAllowance: String(hra),
-                    conveyanceAllowance: String(conv),
-                    medicalAllowance: String(med),
-                    specialAllowance: String(spec),
-                  });
-                }}
-                className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono"
-              />
-              <input type="number" placeholder="Basic Pay (INR)" value={empForm.basicPay} onChange={(e) => setEmpForm({ ...empForm, basicPay: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <input type="number" placeholder="DA (INR)" value={empForm.daAllowance} onChange={(e) => setEmpForm({ ...empForm, daAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <input type="number" placeholder="HRA (INR)" value={empForm.hraAllowance} onChange={(e) => setEmpForm({ ...empForm, hraAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <input type="number" placeholder="Conveyance (INR)" value={empForm.conveyanceAllowance} onChange={(e) => setEmpForm({ ...empForm, conveyanceAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <input type="number" placeholder="Medical (INR)" value={empForm.medicalAllowance} onChange={(e) => setEmpForm({ ...empForm, medicalAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <input type="number" placeholder="Special Allowance (INR)" value={empForm.specialAllowance} onChange={(e) => setEmpForm({ ...empForm, specialAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <input placeholder="UAN Number" value={empForm.uanNumber} onChange={(e) => setEmpForm({ ...empForm, uanNumber: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <input placeholder="ESIC Number" value={empForm.esicNumber} onChange={(e) => setEmpForm({ ...empForm, esicNumber: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <input placeholder="Bank Account (Masked)" value={empForm.bankAccountMasked} onChange={(e) => setEmpForm({ ...empForm, bankAccountMasked: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <button type="submit" className="px-4 py-2 rounded-md bg-[#C82333] hover:bg-[#A31927] text-white font-semibold cursor-pointer">
-                Save Employee &amp; Salary
-              </button>
+
+              {/* Section 1: Identity & Placement */}
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
+                  1. Employee Identity &amp; Department
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Employee Code *</span>
+                    <input required placeholder="e.g. MILL-012" value={empForm.employeeCode} onChange={(e) => setEmpForm({ ...empForm, employeeCode: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Ticket No *</span>
+                    <input required placeholder="e.g. TKT-1012" value={empForm.ticketNo} onChange={(e) => setEmpForm({ ...empForm, ticketNo: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Biometric Card No</span>
+                    <input placeholder="e.g. 105" value={empForm.cardNo} onChange={(e) => setEmpForm({ ...empForm, cardNo: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Mobile Number</span>
+                    <input placeholder="+91 98300 00000" value={empForm.mobileNo} onChange={(e) => setEmpForm({ ...empForm, mobileNo: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">First Name *</span>
+                    <input required placeholder="First Name" value={empForm.firstName} onChange={(e) => setEmpForm({ ...empForm, firstName: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Last Name</span>
+                    <input placeholder="Last Name" value={empForm.lastName} onChange={(e) => setEmpForm({ ...empForm, lastName: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Department</span>
+                    <select value={empForm.departmentId} onChange={(e) => setEmpForm({ ...empForm, departmentId: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                      {(masters?.departments || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Designation</span>
+                    <select value={empForm.designationId} onChange={(e) => setEmpForm({ ...empForm, designationId: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                      {(masters?.designations || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Worker Category</span>
+                    <select value={empForm.categoryId} onChange={(e) => setEmpForm({ ...empForm, categoryId: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                      {(masters?.categories || []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Wage Basis</span>
+                    <select value={empForm.wageBasis} onChange={(e) => setEmpForm({ ...empForm, wageBasis: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                      <option value="MONTHLY">MONTHLY SALARY</option>
+                      <option value="DAILY">DAILY WAGE</option>
+                      <option value="PIECE_RATE">PIECE RATE</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Pay Cycle</span>
+                    <select value={empForm.payCycle} onChange={(e) => setEmpForm({ ...empForm, payCycle: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                      <option value="MONTHLY">MONTHLY</option>
+                      <option value="FORTNIGHTLY">FORTNIGHTLY</option>
+                      <option value="WEEKLY">WEEKLY</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Daily Wage Rate (₹/day)</span>
+                    <input type="number" value={empForm.dailyWageRate} onChange={(e) => setEmpForm({ ...empForm, dailyWageRate: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                </div>
+              </div>
+
+              {/* Section 2: Full Monthly Salary & All Breakups */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#C82333] dark:text-[#F45B4B] mb-2.5">
+                  2. Monthly Salary &amp; All Component Breakups (INR)
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Full Monthly Gross (₹)</span>
+                    <input
+                      type="number"
+                      value={empForm.monthlyGrossSalary}
+                      onChange={(e) => {
+                        const gross = Number(e.target.value) || 0;
+                        const b = Math.round(gross * 0.5);
+                        const da = Math.round(gross * 0.2);
+                        const hra = Math.round(gross * 0.15);
+                        const conv = Math.round(gross * 0.05);
+                        const med = Math.round(gross * 0.05);
+                        const spec = Math.max(0, Math.round(gross - (b + da + hra + conv + med)));
+                        setEmpForm({
+                          ...empForm,
+                          monthlyGrossSalary: e.target.value,
+                          dailyWageRate: String(Math.round(gross / 26)),
+                          basicPay: String(b),
+                          daAllowance: String(da),
+                          hraAllowance: String(hra),
+                          conveyanceAllowance: String(conv),
+                          medicalAllowance: String(med),
+                          specialAllowance: String(spec),
+                        });
+                      }}
+                      className="w-full px-2.5 py-2 rounded-md border border-[#C82333]/50 bg-rose-50/40 dark:bg-[#0D070C] font-mono font-bold"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Basic Pay (₹)</span>
+                    <input type="number" value={empForm.basicPay} onChange={(e) => setEmpForm({ ...empForm, basicPay: e.target.value })} className="w-full px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">DA (₹)</span>
+                    <input type="number" value={empForm.daAllowance} onChange={(e) => setEmpForm({ ...empForm, daAllowance: e.target.value })} className="w-full px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">HRA (₹)</span>
+                    <input type="number" value={empForm.hraAllowance} onChange={(e) => setEmpForm({ ...empForm, hraAllowance: e.target.value })} className="w-full px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Conveyance (₹)</span>
+                    <input type="number" value={empForm.conveyanceAllowance} onChange={(e) => setEmpForm({ ...empForm, conveyanceAllowance: e.target.value })} className="w-full px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Medical (₹)</span>
+                    <input type="number" value={empForm.medicalAllowance} onChange={(e) => setEmpForm({ ...empForm, medicalAllowance: e.target.value })} className="w-full px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Special Allow. (₹)</span>
+                    <input type="number" value={empForm.specialAllowance} onChange={(e) => setEmpForm({ ...empForm, specialAllowance: e.target.value })} className="w-full px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                </div>
+              </div>
+
+              {/* Section 3: Bank RTGS/NEFT & Statutory Numbers */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
+                  3. Bank Account (for RTGS / NEFT Salary Transfer) &amp; Statutory IDs
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Bank Name</span>
+                    <input placeholder="State Bank of India" value={empForm.bankName} onChange={(e) => setEmpForm({ ...empForm, bankName: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Bank Account No</span>
+                    <input placeholder="Account Number" value={empForm.bankAccountMasked} onChange={(e) => setEmpForm({ ...empForm, bankAccountMasked: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">IFSC Code</span>
+                    <input placeholder="SBIN0001234" value={empForm.ifscCode} onChange={(e) => setEmpForm({ ...empForm, ifscCode: e.target.value.toUpperCase() })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">UAN Number (EPF)</span>
+                    <input placeholder="12-digit UAN" value={empForm.uanNumber} onChange={(e) => setEmpForm({ ...empForm, uanNumber: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">ESIC IP Number</span>
+                    <input placeholder="ESIC IP No" value={empForm.esicNumber} onChange={(e) => setEmpForm({ ...empForm, esicNumber: e.target.value })} className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  </label>
+                  <button type="submit" className="px-4 py-2 rounded-md bg-[#C82333] hover:bg-[#A31927] text-white font-semibold cursor-pointer">
+                    Save Employee &amp; Salary
+                  </button>
+                </div>
+              </div>
             </form>
           )}
 

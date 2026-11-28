@@ -2469,7 +2469,7 @@ siddhiRouter.put('/salary-structures/:employeeId', async (req: AuthRequest, res:
 // ============================================================================
 siddhiRouter.get('/payroll', async (_req: AuthRequest, res: Response) => {
   try {
-    const [periods, results, loans, statutoryRules, bonusGratuity, journals, emps, depts] = await Promise.all([
+    const [periods, results, loans, statutoryRules, bonusGratuity, journals, emps, depts, desigs, cats] = await Promise.all([
       db.select().from(s.payPeriods).orderBy(desc(s.payPeriods.periodStart)),
       db.select().from(s.payrollResults).orderBy(desc(s.payrollResults.id)),
       db.select().from(s.employeeLoans).orderBy(desc(s.employeeLoans.createdAt)),
@@ -2478,27 +2478,42 @@ siddhiRouter.get('/payroll', async (_req: AuthRequest, res: Response) => {
       db.select().from(s.payrollJournals).orderBy(asc(s.payrollJournals.id)),
       db.select().from(s.employees),
       db.select().from(s.departments),
+      db.select().from(s.designations),
+      db.select().from(s.employeeCategories),
     ]);
 
     const eMap = new Map(emps.map((e) => [e.id, e]));
     const dMap = new Map(depts.map((d) => [d.id, d.name]));
+    const dgMap = new Map(desigs.map((d) => [d.id, d.name]));
+    const cMap = new Map(cats.map((c) => [c.id, c.name]));
+    const pMap = new Map(periods.map((p) => [p.id, p]));
 
     return res.json({
       periods,
       results: results.map((r) => {
         const emp = eMap.get(r.employeeId);
+        const per = pMap.get(r.payPeriodId);
         return {
           ...r,
+          periodCode: per?.periodCode || '',
+          periodName: per?.periodName || '',
+          periodStart: per?.periodStart || '',
+          periodEnd: per?.periodEnd || '',
+          payCycle: per?.payCycle || emp?.payCycle || 'MONTHLY',
           employeeCode: emp?.employeeCode || '',
           ticketNo: emp?.ticketNo || '',
           employeeName: emp?.displayName || '',
+          dateOfJoining: emp?.dateOfJoining || '',
           departmentName: emp ? dMap.get(emp.departmentId) || '' : '',
+          designationName: emp ? dgMap.get(emp.designationId) || '' : '',
+          categoryName: emp ? cMap.get(emp.categoryId) || '' : '',
           wageBasis: emp?.wageBasis || 'DAILY',
           bankName: emp?.bankName || '',
           bankAccountMasked: emp?.bankAccountMasked || '',
           ifscCode: emp?.ifscCode || '',
           uanNumber: emp?.uanNumber || '',
           esicNumber: emp?.esicNumber || '',
+          panMasked: emp?.panMasked || '',
         };
       }),
       loans: loans.map((l) => ({
@@ -3399,10 +3414,12 @@ siddhiRouter.get('/reports/:reportType', async (req: AuthRequest, res: Response)
     if (reportType === 'bank-advice') {
       return res.json({
         title: 'NEFT / RTGS Bank Salary Disbursement Advice',
-        columns: ['Payslip No', 'Emp Code', 'Beneficiary Name', 'Bank Name', 'Account No', 'IFSC Code', 'Net Payable (INR)', 'Payment Status'],
+        columns: ['Mode', 'Payslip No', 'Emp Code', 'Beneficiary Name', 'Bank Name', 'Account No', 'IFSC Code', 'Net Payable (INR)', 'Narration', 'Payment Status'],
         rows: payroll.map((r) => {
           const e = eMap.get(r.employeeId);
-          return [r.payslipNo, e?.employeeCode || '', e?.displayName || '', e?.bankName || '-', e?.bankAccountMasked || '-', e?.ifscCode || '-', Number(r.netPay).toFixed(2), r.paymentStatus];
+          const net = Number(r.netPay || 0);
+          const mode = net >= 200000 ? 'RTGS' : 'NEFT';
+          return [mode, r.payslipNo, e?.employeeCode || '', e?.displayName || '', e?.bankName || '-', e?.bankAccountMasked || '-', e?.ifscCode || '-', net.toFixed(2), `SALARY ${r.payslipNo}`, r.paymentStatus];
         }),
       });
     }

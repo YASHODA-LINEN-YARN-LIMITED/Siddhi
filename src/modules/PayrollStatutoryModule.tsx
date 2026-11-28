@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Play, Lock, RotateCcw, IndianRupee, Landmark, Scale, Award, Wallet, SlidersHorizontal, Calculator } from 'lucide-react';
+import { Play, Lock, RotateCcw, IndianRupee, Landmark, Scale, Award, Wallet, SlidersHorizontal, Calculator, FileText } from 'lucide-react';
 import { apiFetch, formatINR, formatINRDecimal } from '../services/siddhiApi';
 import { SalaryBreakupEditor, SalaryStructureRow, StatutoryConfig } from '../components/SalaryBreakupEditor';
+import { SalarySlipAndBankPanel } from '../components/SalarySlipAndBankPanel';
 
 interface PayrollStatutoryModuleProps {
   globalQuery: string;
@@ -25,7 +26,7 @@ const DEFAULT_STATUTORY_CONFIG: StatutoryConfig = {
 };
 
 export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ globalQuery }) => {
-  const [tab, setTab] = useState<'structures' | 'runs' | 'loans' | 'statutory' | 'bonus' | 'journals'>('structures');
+  const [tab, setTab] = useState<'structures' | 'runs' | 'slips' | 'loans' | 'statutory' | 'bonus' | 'journals'>('structures');
   const [data, setData] = useState<any>(null);
   const [structures, setStructures] = useState<SalaryStructureRow[]>([]);
   const [statutoryConfig, setStatutoryConfig] = useState<StatutoryConfig>(DEFAULT_STATUTORY_CONFIG);
@@ -177,10 +178,11 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1.5 text-xs font-medium border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div className="no-print flex flex-wrap gap-1.5 text-xs font-medium border-b border-slate-200 dark:border-slate-800 pb-3">
         {[
           { id: 'structures', label: `Salary Structure & Breakup (${structures.length})`, icon: SlidersHorizontal },
           { id: 'runs', label: `Payroll Engine (${data?.periods?.length || 0})`, icon: IndianRupee },
+          { id: 'slips', label: `Salary Slips & Bank RTGS/NEFT (${data?.results?.length || 0})`, icon: FileText },
           { id: 'loans', label: `Loans & Advances (${data?.loans?.length || 0})`, icon: Wallet },
           { id: 'statutory', label: `EPF / ESIC / WB PT Rules (${data?.statutoryRules?.length || 0})`, icon: Scale },
           { id: 'bonus', label: `Bonus & Gratuity (${data?.bonusGratuity?.length || 0})`, icon: Award },
@@ -202,6 +204,15 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
           );
         })}
       </div>
+
+      {/* TAB: OFFICIAL SALARY SLIPS & BANK RTGS / NEFT TRANSFER FILE */}
+      {tab === 'slips' && (
+        <SalarySlipAndBankPanel
+          periods={data?.periods || []}
+          results={data?.results || []}
+          globalQuery={globalQuery}
+        />
+      )}
 
       {/* TAB 0: EMPLOYEE FULL SALARY & COMPONENT BREAKUP */}
       {tab === 'structures' && (
