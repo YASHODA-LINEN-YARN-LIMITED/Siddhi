@@ -10,7 +10,7 @@ const REPORT_CATALOG = [
   { id: 'piece-rate-register', label: 'Piece-Rate & Min-Wage Sheet' },
   { id: 'pf-ecr', label: 'EPF / PF Trust ECR' },
   { id: 'esi-register', label: 'ESIC Contribution Register' },
-  { id: 'mp-pt-register', label: 'Madhya Pradesh PT & LWF Register' },
+  { id: 'mp-pt-register', label: 'Professional Tax & LWF Register' },
   { id: 'bank-advice', label: 'NEFT Bank Payment Advice' },
   { id: 'payroll-journal', label: 'Payroll Journal Voucher (Dr/Cr)' },
 ];

@@ -397,7 +397,7 @@ export const SalaryBreakupEditor: React.FC<SalaryBreakupEditorProps> = ({
                 { label: `EPF (${statutoryConfig.epfEmpRatePercent}%)`, checked: pfApplicable, set: setPfApplicable },
                 { label: 'PF on Full Basic+DA', checked: pfOnFullBasic, set: setPfOnFullBasic },
                 { label: `ESIC (≤ ${formatINR(statutoryConfig.esiCeiling)})`, checked: esiApplicable, set: setEsiApplicable },
-                { label: 'MP Professional Tax', checked: ptApplicable, set: setPtApplicable },
+                { label: 'Professional Tax', checked: ptApplicable, set: setPtApplicable },
                 { label: 'MP LWF (Jun & Dec)', checked: lwfApplicable, set: setLwfApplicable },
                 { label: 'Income Tax (TDS)', checked: tdsApplicable, set: setTdsApplicable },
               ].map((toggle) => (
@@ -451,7 +451,7 @@ export const SalaryBreakupEditor: React.FC<SalaryBreakupEditorProps> = ({
                 <span className="text-rose-700 dark:text-rose-400">-{formatINR(live.esiEmployee)}</span>
               </div>
               <div className="flex justify-between font-mono tabular-nums">
-                <span className="text-slate-600 dark:text-slate-400">Madhya Pradesh Professional Tax</span>
+                <span className="text-slate-600 dark:text-slate-400">Professional Tax</span>
                 <span className="text-rose-700 dark:text-rose-400">-{formatINR(live.professionalTax)}</span>
               </div>
               <div className="flex justify-between font-mono tabular-nums">

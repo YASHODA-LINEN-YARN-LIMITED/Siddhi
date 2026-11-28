@@ -228,7 +228,7 @@ async function runSeedIfEmpty(): Promise<void> {
       },
       {
         schemeCode: 'MP_PT',
-        schemeName: 'Madhya Pradesh Professional Tax',
+        schemeName: 'Professional Tax',
         stateOrAuthority: 'Commercial Tax Dept., Govt. of Madhya Pradesh',
         effectiveFrom: '2026-04-01',
         wageCeiling: '33334.0000',

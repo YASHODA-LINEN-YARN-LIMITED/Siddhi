@@ -195,7 +195,7 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
       ['Gross Earnings', Number(slip.grossEarnings || 0).toFixed(2)],
       ['Employee EPF', Number(slip.epfEmployee || 0).toFixed(2)],
       ['Employee ESIC', Number(slip.esiEmployee || 0).toFixed(2)],
-      ['Madhya Pradesh PT', Number(slip.professionalTax || 0).toFixed(2)],
+      ['Professional Tax', Number(slip.professionalTax || 0).toFixed(2)],
       ['MP LWF', Number(slip.lwfEmployee || 0).toFixed(2)],
       ['TDS', Number(slip.tdsTax || 0).toFixed(2)],
       ['Loan Recovery', Number(slip.loanRecovery || 0).toFixed(2)],
@@ -233,7 +233,7 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
     const deductions = [
       { label: 'Employee EPF (12%)', amount: Number(activeSlip.epfEmployee || 0) },
       { label: 'Employee ESIC (0.75%)', amount: Number(activeSlip.esiEmployee || 0) },
-      { label: 'Madhya Pradesh Professional Tax', amount: Number(activeSlip.professionalTax || 0) },
+      { label: 'Professional Tax', amount: Number(activeSlip.professionalTax || 0) },
       { label: 'MP Labour Welfare Fund (LWF)', amount: Number(activeSlip.lwfEmployee || 0) },
       { label: 'Income Tax (TDS)', amount: Number(activeSlip.tdsTax || 0) },
       { label: 'Salary Advance / Loan EMI', amount: Number(activeSlip.loanRecovery || 0) },

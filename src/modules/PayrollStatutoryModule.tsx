@@ -185,7 +185,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
           { id: 'runs', label: `Payroll Engine (${data?.periods?.length || 0})`, icon: IndianRupee },
           { id: 'slips', label: `Salary Slips & Bank RTGS/NEFT (${data?.results?.length || 0})`, icon: FileText },
           { id: 'loans', label: `Loans & Advances (${data?.loans?.length || 0})`, icon: Wallet },
-          { id: 'statutory', label: `EPF / ESIC / MP PT Rules (${data?.statutoryRules?.length || 0})`, icon: Scale },
+          { id: 'statutory', label: `EPF / ESIC / Professional Tax Rules (${data?.statutoryRules?.length || 0})`, icon: Scale },
           { id: 'bonus', label: `Bonus & Gratuity (${data?.bonusGratuity?.length || 0})`, icon: Award },
           { id: 'journals', label: `Accounts Journals (${data?.journals?.length || 0})`, icon: Landmark },
         ].map((item) => {
@@ -431,7 +431,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
                     <th className="px-4 py-3 font-medium text-right">Days</th>
                     <th className="px-4 py-3 font-medium text-right">Gross</th>
                     <th className="px-4 py-3 font-medium text-right">EPF / ESI</th>
-                    <th className="px-4 py-3 font-medium text-right">MP PT / Loan</th>
+                    <th className="px-4 py-3 font-medium text-right">Professional Tax / Loan</th>
                     <th className="px-4 py-3 font-medium text-right">Net Pay</th>
                     <th className="px-4 py-3 font-medium text-right">Employer PF+ESI</th>
                     <th className="px-4 py-3 font-medium text-right">Payslip</th>
@@ -569,7 +569,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
           <div>
             <h3 className="text-sm font-semibold">Configurable Effective-Dated Indian &amp; Madhya Pradesh Statutory Rules</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Rates, ceilings, and Madhya Pradesh Professional Tax (Vritti Kar) slabs are stored dynamically and applied during payroll calculation.
+              Rates, ceilings, and Professional Tax slabs are stored dynamically and applied during payroll calculation.
             </p>
           </div>
           <div className="divide-y divide-slate-200 dark:divide-slate-800">

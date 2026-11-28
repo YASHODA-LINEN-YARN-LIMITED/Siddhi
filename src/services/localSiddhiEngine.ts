@@ -673,7 +673,7 @@ function createInitialLocalDb(): LocalDb {
       {
         id: 3,
         schemeCode: 'MP_PT',
-        schemeName: 'Madhya Pradesh Professional Tax',
+        schemeName: 'Professional Tax',
         stateOrAuthority: 'Commercial Tax Dept., Govt. of Madhya Pradesh',
         effectiveFrom: '2026-04-01',
         wageCeiling: '33334.0000',
@@ -779,7 +779,13 @@ function loadDb(): LocalDb {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw) {
     try {
-      return JSON.parse(raw) as LocalDb;
+      const parsed = JSON.parse(raw) as LocalDb;
+      for (const r of parsed.statutoryRules || []) {
+        if (r.schemeCode === 'MP_PT' && r.schemeName !== 'Professional Tax') {
+          r.schemeName = 'Professional Tax';
+        }
+      }
+      return parsed;
     } catch {
       // recreate below
     }
@@ -1720,8 +1726,8 @@ export async function handleLocalApiRequest<T = any>(path: string, options: Requ
     }
     if (reportType === 'mp-pt-register' || reportType === 'wb-pt-register') {
       return {
-        title: 'Madhya Pradesh Professional Tax & LWF Deduction Register',
-        columns: ['Emp Code', 'Employee Name', 'Department', 'Gross Wages (INR)', 'MP Prof Tax (INR)', 'MP LWF (INR)', 'TDS (INR)'],
+        title: 'Professional Tax & LWF Deduction Register',
+        columns: ['Emp Code', 'Employee Name', 'Department', 'Gross Wages (INR)', 'Professional Tax (INR)', 'LWF (INR)', 'TDS (INR)'],
         rows: db.payrollResults.map((r) => {
           const e = eMap.get(r.employeeId);
           return [e?.employeeCode || '', e?.displayName || '', e ? dMap.get(e.departmentId) || '' : '', num(r.grossEarnings).toFixed(2), num(r.professionalTax).toFixed(2), num(r.lwfEmployee).toFixed(2), num(r.tdsTax).toFixed(2)];

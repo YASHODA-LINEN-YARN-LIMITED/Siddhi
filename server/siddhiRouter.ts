@@ -3419,8 +3419,8 @@ siddhiRouter.get('/reports/:reportType', async (req: AuthRequest, res: Response)
 
     if (reportType === 'mp-pt-register' || reportType === 'wb-pt-register') {
       return res.json({
-        title: 'Madhya Pradesh Professional Tax & LWF Deduction Register',
-        columns: ['Emp Code', 'Employee Name', 'Department', 'Gross Wages (INR)', 'MP Prof Tax (INR)', 'MP LWF (INR)', 'TDS (INR)'],
+        title: 'Professional Tax & LWF Deduction Register',
+        columns: ['Emp Code', 'Employee Name', 'Department', 'Gross Wages (INR)', 'Professional Tax (INR)', 'LWF (INR)', 'TDS (INR)'],
         rows: payroll.map((r) => {
           const e = eMap.get(r.employeeId);
           return [e?.employeeCode || '', e?.displayName || '', e ? dMap.get(e.departmentId) || '' : '', Number(r.grossEarnings).toFixed(2), Number(r.professionalTax).toFixed(2), Number(r.lwfEmployee).toFixed(2), Number(r.tdsTax).toFixed(2)];

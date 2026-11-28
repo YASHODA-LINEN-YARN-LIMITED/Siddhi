@@ -379,7 +379,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             <div>
               <h3 className="text-sm font-semibold">{t(lang, 'simulateWages')}</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Interactive live preview of Piece-Rate floor top-up, Factories Act 2x OT, EPF, ESIC, and Madhya Pradesh PT
+                Interactive live preview of Piece-Rate floor top-up, Factories Act 2x OT, EPF, ESIC, and Professional Tax
               </p>
             </div>
           </div>
@@ -530,7 +530,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
               <span className="font-mono tabular-nums">{formatINRDecimal(simCalc.gross)}</span>
             </div>
             <div className="flex justify-between text-rose-700 dark:text-rose-400">
-              <span>Employee EPF + ESIC + MP PT</span>
+              <span>Employee EPF + ESIC + Professional Tax</span>
               <span className="font-mono tabular-nums">-{formatINRDecimal(simCalc.totalDed)}</span>
             </div>
             <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-sm font-bold">
