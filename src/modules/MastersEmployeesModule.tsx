@@ -1,15 +1,36 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, UserCheck, CheckSquare, Square, Building2, Users, Briefcase } from 'lucide-react';
+import { Plus, UserCheck, CheckSquare, Square, Building2, Users, Briefcase, Calculator } from 'lucide-react';
 import { apiFetch, formatINR } from '../services/siddhiApi';
+import { SalaryBreakupEditor, SalaryStructureRow, StatutoryConfig } from '../components/SalaryBreakupEditor';
 
 interface MastersEmployeesModuleProps {
   globalQuery: string;
 }
 
+const DEFAULT_STATUTORY_CONFIG: StatutoryConfig = {
+  epfCeiling: 15000,
+  epfEmpRatePercent: 12,
+  epfErRatePercent: 13,
+  esiCeiling: 21000,
+  esiEmpRatePercent: 0.75,
+  esiErRatePercent: 3.25,
+  lwfEmployee: 3,
+  ptSlabs: [
+    { min: 0, max: 10000, tax: 0 },
+    { min: 10001, max: 15000, tax: 110 },
+    { min: 15001, max: 25000, tax: 130 },
+    { min: 25001, max: 40000, tax: 150 },
+    { min: 40001, max: null, tax: 200 },
+  ],
+};
+
 export const MastersEmployeesModule: React.FC<MastersEmployeesModuleProps> = ({ globalQuery }) => {
   const [tab, setTab] = useState<'employees' | 'masters' | 'recruitment' | 'onboarding'>('employees');
   const [masters, setMasters] = useState<any>(null);
   const [employees, setEmployees] = useState<any[]>([]);
+  const [salaryMap, setSalaryMap] = useState<Map<number, SalaryStructureRow>>(new Map());
+  const [statutoryConfig, setStatutoryConfig] = useState<StatutoryConfig>(DEFAULT_STATUTORY_CONFIG);
+  const [editingSalary, setEditingSalary] = useState<SalaryStructureRow | null>(null);
   const [recruitment, setRecruitment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -30,6 +51,12 @@ export const MastersEmployeesModule: React.FC<MastersEmployeesModuleProps> = ({ 
     payCycle: 'MONTHLY',
     dailyWageRate: '560',
     monthlyGrossSalary: '14560',
+    basicPay: '7280',
+    daAllowance: '2912',
+    hraAllowance: '2184',
+    conveyanceAllowance: '728',
+    medicalAllowance: '728',
+    specialAllowance: '728',
     uanNumber: '',
     esicNumber: '',
     bankName: 'State Bank of India',
@@ -47,10 +74,21 @@ export const MastersEmployeesModule: React.FC<MastersEmployeesModuleProps> = ({ 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [m, e, r] = await Promise.all([apiFetch('/masters'), apiFetch('/employees'), apiFetch('/recruitment')]);
+      const [m, e, r, sRes] = await Promise.all([
+        apiFetch('/masters'),
+        apiFetch('/employees'),
+        apiFetch('/recruitment'),
+        apiFetch('/salary-structures'),
+      ]);
       setMasters(m);
       setEmployees(e.employees || []);
       setRecruitment(r);
+      const map = new Map<number, SalaryStructureRow>();
+      for (const row of (sRes.structures || []) as SalaryStructureRow[]) {
+        map.set(row.employeeId, row);
+      }
+      setSalaryMap(map);
+      if (sRes.statutoryConfig) setStatutoryConfig(sRes.statutoryConfig);
       if (m.departments?.[0] && !empForm.departmentId) {
         setEmpForm((prev) => ({
           ...prev,
@@ -272,15 +310,66 @@ export const MastersEmployeesModule: React.FC<MastersEmployeesModuleProps> = ({ 
                 <option value="PIECE_RATE">PIECE RATE</option>
                 <option value="MONTHLY">MONTHLY SALARY</option>
               </select>
-              <input type="number" placeholder="Daily Rate (INR)" value={empForm.dailyWageRate} onChange={(e) => setEmpForm({ ...empForm, dailyWageRate: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <input type="number" placeholder="Monthly Gross (INR)" value={empForm.monthlyGrossSalary} onChange={(e) => setEmpForm({ ...empForm, monthlyGrossSalary: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+              <input
+                type="number"
+                placeholder="Daily Rate (INR)"
+                value={empForm.dailyWageRate}
+                onChange={(e) => setEmpForm({ ...empForm, dailyWageRate: e.target.value })}
+                className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono"
+              />
+              <input
+                type="number"
+                placeholder="Monthly Gross (INR)"
+                value={empForm.monthlyGrossSalary}
+                onChange={(e) => {
+                  const gross = Number(e.target.value) || 0;
+                  const b = Math.round(gross * 0.5);
+                  const da = Math.round(gross * 0.2);
+                  const hra = Math.round(gross * 0.15);
+                  const conv = Math.round(gross * 0.05);
+                  const med = Math.round(gross * 0.05);
+                  const spec = Math.max(0, Math.round(gross - (b + da + hra + conv + med)));
+                  setEmpForm({
+                    ...empForm,
+                    monthlyGrossSalary: e.target.value,
+                    dailyWageRate: String(Math.round(gross / 26)),
+                    basicPay: String(b),
+                    daAllowance: String(da),
+                    hraAllowance: String(hra),
+                    conveyanceAllowance: String(conv),
+                    medicalAllowance: String(med),
+                    specialAllowance: String(spec),
+                  });
+                }}
+                className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono"
+              />
+              <input type="number" placeholder="Basic Pay (INR)" value={empForm.basicPay} onChange={(e) => setEmpForm({ ...empForm, basicPay: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+              <input type="number" placeholder="DA (INR)" value={empForm.daAllowance} onChange={(e) => setEmpForm({ ...empForm, daAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+              <input type="number" placeholder="HRA (INR)" value={empForm.hraAllowance} onChange={(e) => setEmpForm({ ...empForm, hraAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+              <input type="number" placeholder="Conveyance (INR)" value={empForm.conveyanceAllowance} onChange={(e) => setEmpForm({ ...empForm, conveyanceAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+              <input type="number" placeholder="Medical (INR)" value={empForm.medicalAllowance} onChange={(e) => setEmpForm({ ...empForm, medicalAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+              <input type="number" placeholder="Special Allowance (INR)" value={empForm.specialAllowance} onChange={(e) => setEmpForm({ ...empForm, specialAllowance: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
               <input placeholder="UAN Number" value={empForm.uanNumber} onChange={(e) => setEmpForm({ ...empForm, uanNumber: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
               <input placeholder="ESIC Number" value={empForm.esicNumber} onChange={(e) => setEmpForm({ ...empForm, esicNumber: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
               <input placeholder="Bank Account (Masked)" value={empForm.bankAccountMasked} onChange={(e) => setEmpForm({ ...empForm, bankAccountMasked: e.target.value })} className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              <button type="submit" className="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white font-semibold cursor-pointer">
-                Save Employee Record
+              <button type="submit" className="px-4 py-2 rounded-md bg-[#C82333] hover:bg-[#A31927] text-white font-semibold cursor-pointer">
+                Save Employee &amp; Salary
               </button>
             </form>
+          )}
+
+          {editingSalary && (
+            <SalaryBreakupEditor
+              key={editingSalary.employeeId}
+              structure={editingSalary}
+              statutoryConfig={statutoryConfig}
+              onSaved={async (message) => {
+                setEditingSalary(null);
+                notify('ok', message);
+                await loadAll();
+              }}
+              onClose={() => setEditingSalary(null)}
+            />
           )}
 
           <div className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
@@ -292,49 +381,67 @@ export const MastersEmployeesModule: React.FC<MastersEmployeesModuleProps> = ({ 
                     <th className="px-4 py-3 font-medium">Employee</th>
                     <th className="px-4 py-3 font-medium">Department &amp; Role</th>
                     <th className="px-4 py-3 font-medium">Category &amp; Basis</th>
-                    <th className="px-4 py-3 font-medium text-right">Wage / Gross</th>
+                    <th className="px-4 py-3 font-medium text-right">Monthly Gross / Breakup</th>
                     <th className="px-4 py-3 font-medium">Statutory &amp; Card</th>
                     <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium text-right">Salary Breakup</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {filteredEmployees.map((e) => (
-                    <tr key={e.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-3 font-mono tabular-nums">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100">{e.employeeCode}</div>
-                        <div className="text-[11px] text-slate-500">{e.ticketNo} · Card {e.cardNo || '-'}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold">{e.displayName}</div>
-                        <div className="text-[11px] text-slate-500">{e.mobileNo || e.email || '-'}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div>{e.departmentName}</div>
-                        <div className="text-[11px] text-slate-500">{e.designationName}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div>{e.categoryName}</div>
-                        <div className="text-[11px] font-mono text-slate-500">
-                          {e.wageBasis} · {e.payCycle}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums">
-                        <div className="font-semibold">
-                          {e.wageBasis === 'MONTHLY' ? formatINR(e.monthlyGrossSalary) : `${formatINR(e.dailyWageRate)}/day`}
-                        </div>
-                        <div className="text-[11px] text-slate-500">Retires {e.retirementDate || '-'}</div>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                        <div>UAN: {e.uanNumber || '-'}</div>
-                        <div>ESI: {e.esicNumber || '-'}</div>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[11px] font-semibold">
-                        <span className={e.employmentStatus === 'ACTIVE' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
-                          {e.employmentStatus}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredEmployees.map((e) => {
+                    const st = salaryMap.get(e.id);
+                    return (
+                      <tr key={e.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="px-4 py-3 font-mono tabular-nums">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">{e.employeeCode}</div>
+                          <div className="text-[11px] text-slate-500">{e.ticketNo} · Card {e.cardNo || '-'}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold">{e.displayName}</div>
+                          <div className="text-[11px] text-slate-500">{e.mobileNo || e.email || '-'}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div>{e.departmentName}</div>
+                          <div className="text-[11px] text-slate-500">{e.designationName}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div>{e.categoryName}</div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {e.wageBasis} · {e.payCycle}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          <div className="font-semibold">
+                            {formatINR(st?.monthlyGross ?? e.monthlyGrossSalary)}/mo
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {st ? `Basic ${formatINR(st.basicPay)} · DA ${formatINR(st.daAllowance)}` : `${formatINR(e.dailyWageRate)}/day`}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          <div>UAN: {e.uanNumber || '-'}</div>
+                          <div>ESI: {e.esicNumber || '-'}</div>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[11px] font-semibold">
+                          <span className={e.employmentStatus === 'ACTIVE' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                            {e.employmentStatus}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {st && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingSalary(st)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#C82333] hover:bg-[#A31927] text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Calculator className="w-3 h-3" />
+                              Salary Breakup
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

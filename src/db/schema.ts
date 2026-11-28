@@ -614,6 +614,31 @@ export const workerProductionEntries = pgTable('worker_production_entries', {
 // ============================================================================
 // 12. SALARY STRUCTURE, LOANS, PAYROLL & STATUTORY (Modules 18-24)
 // ============================================================================
+export const employeeSalaryStructures = pgTable('employee_salary_structures', {
+  id: serial('id').primaryKey(),
+  employeeId: integer('employee_id')
+    .references(() => employees.id)
+    .notNull()
+    .unique(),
+  effectiveFrom: date('effective_from').notNull(),
+  basicPay: numeric('basic_pay', { precision: 19, scale: 4 }).notNull().default('0'),
+  daAllowance: numeric('da_allowance', { precision: 19, scale: 4 }).notNull().default('0'),
+  hraAllowance: numeric('hra_allowance', { precision: 19, scale: 4 }).notNull().default('0'),
+  conveyanceAllowance: numeric('conveyance_allowance', { precision: 19, scale: 4 }).notNull().default('0'),
+  medicalAllowance: numeric('medical_allowance', { precision: 19, scale: 4 }).notNull().default('0'),
+  specialAllowance: numeric('special_allowance', { precision: 19, scale: 4 }).notNull().default('0'),
+  otherAllowance: numeric('other_allowance', { precision: 19, scale: 4 }).notNull().default('0'),
+  monthlyGross: numeric('monthly_gross', { precision: 19, scale: 4 }).notNull().default('0'),
+  dailyWageRate: numeric('daily_wage_rate', { precision: 19, scale: 4 }).notNull().default('0'),
+  employerEpfMonthly: numeric('employer_epf_monthly', { precision: 19, scale: 4 }).notNull().default('0'),
+  employerEsiMonthly: numeric('employer_esi_monthly', { precision: 19, scale: 4 }).notNull().default('0'),
+  monthlyCtc: numeric('monthly_ctc', { precision: 19, scale: 4 }).notNull().default('0'),
+  annualCtc: numeric('annual_ctc', { precision: 19, scale: 4 }).notNull().default('0'),
+  pfOnFullBasic: boolean('pf_on_full_basic').notNull().default(false),
+  remarks: text('remarks'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
 export const statutoryRules = pgTable('statutory_rules', {
   id: serial('id').primaryKey(),
   schemeCode: text('scheme_code').notNull().unique(), // EPF | ESIC | WB_PT | WB_LWF | TDS_NEW | MIN_WAGE_WB

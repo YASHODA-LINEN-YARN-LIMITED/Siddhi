@@ -936,6 +936,59 @@ siddhiRouter.post('/employees', async (req: AuthRequest, res: Response) => {
       { employeeId: created.id, checklistName: 'Safety Shoes, Ear Plugs & PPE Uniform Issue', category: 'PPE_UNIFORM', responsibleRole: 'DEPT_HEAD', dueDate: due },
     ]);
 
+    // Auto-save Salary Structure if breakup fields were provided on creation
+    if (b.basicPay !== undefined || b.daAllowance !== undefined || b.hraAllowance !== undefined) {
+      const basicPay = Math.max(0, num(b.basicPay));
+      const daAllowance = Math.max(0, num(b.daAllowance));
+      const hraAllowance = Math.max(0, num(b.hraAllowance));
+      const conveyanceAllowance = Math.max(0, num(b.conveyanceAllowance));
+      const medicalAllowance = Math.max(0, num(b.medicalAllowance));
+      const specialAllowance = Math.max(0, num(b.specialAllowance));
+      const otherAllowance = Math.max(0, num(b.otherAllowance));
+      const grossSum = basicPay + daAllowance + hraAllowance + conveyanceAllowance + medicalAllowance + specialAllowance + otherAllowance;
+      if (grossSum > 0) {
+        const rules = await db.select().from(s.statutoryRules);
+        const calc = computeSalaryBreakupMetrics(created, {
+          basicPay,
+          daAllowance,
+          hraAllowance,
+          conveyanceAllowance,
+          medicalAllowance,
+          specialAllowance,
+          otherAllowance,
+          pfOnFullBasic: Boolean(b.pfOnFullBasic),
+        }, rules);
+
+        await db.insert(s.employeeSalaryStructures).values({
+          employeeId: created.id,
+          effectiveFrom: b.effectiveFrom || created.dateOfJoining || todayIso(),
+          basicPay: moneyStr(basicPay),
+          daAllowance: moneyStr(daAllowance),
+          hraAllowance: moneyStr(hraAllowance),
+          conveyanceAllowance: moneyStr(conveyanceAllowance),
+          medicalAllowance: moneyStr(medicalAllowance),
+          specialAllowance: moneyStr(specialAllowance),
+          otherAllowance: moneyStr(otherAllowance),
+          monthlyGross: moneyStr(calc.monthlyGross),
+          dailyWageRate: moneyStr(calc.dailyWageRate),
+          employerEpfMonthly: moneyStr(calc.epfEmployer),
+          employerEsiMonthly: moneyStr(calc.esiEmployer),
+          monthlyCtc: moneyStr(calc.monthlyCtc),
+          annualCtc: moneyStr(calc.annualCtc),
+          pfOnFullBasic: Boolean(b.pfOnFullBasic),
+          remarks: b.salaryRemarks || 'Initial salary structure on onboarding',
+        });
+
+        await db
+          .update(s.employees)
+          .set({
+            monthlyGrossSalary: moneyStr(calc.monthlyGross),
+            dailyWageRate: moneyStr(calc.dailyWageRate),
+          })
+          .where(eq(s.employees.id, created.id));
+      }
+    }
+
     await writeAudit(req, 'EMPLOYEES', 'employees', created.id, 'CREATE', `Added employee ${created.employeeCode} (${created.displayName})`, null, created);
     return res.status(201).json(created);
   } catch (error) {
@@ -2057,6 +2110,361 @@ siddhiRouter.post('/production/entries', async (req: AuthRequest, res: Response)
 });
 
 // ============================================================================
+// MODULE 18: EMPLOYEE FULL SALARY & COMPONENT BREAKUP (CTC & NET ENGINE)
+// ============================================================================
+function computeSalaryBreakupMetrics(
+  emp: {
+    pfApplicable: boolean;
+    esiApplicable: boolean;
+    ptApplicable: boolean;
+    lwfApplicable: boolean;
+    tdsApplicable: boolean;
+  },
+  components: {
+    basicPay: number;
+    daAllowance: number;
+    hraAllowance: number;
+    conveyanceAllowance: number;
+    medicalAllowance: number;
+    specialAllowance: number;
+    otherAllowance: number;
+    pfOnFullBasic?: boolean;
+  },
+  rules: Array<typeof s.statutoryRules.$inferSelect>
+) {
+  const epfRule = rules.find((r) => r.schemeCode === 'EPF');
+  const esiRule = rules.find((r) => r.schemeCode === 'ESIC');
+  const ptRule = rules.find((r) => r.schemeCode === 'WB_PT');
+  const lwfRule = rules.find((r) => r.schemeCode === 'WB_LWF');
+
+  const epfCeiling = num(epfRule?.wageCeiling, 15000);
+  const epfEmpRate = num(epfRule?.employeeRatePercent, 12) / 100;
+  const epfErRate = num(epfRule?.employerRatePercent, 13) / 100;
+  const esiCeiling = num(esiRule?.wageCeiling, 21000);
+  const esiEmpRate = num(esiRule?.employeeRatePercent, 0.75) / 100;
+  const esiErRate = num(esiRule?.employerRatePercent, 3.25) / 100;
+
+  const monthlyGross =
+    Math.round(
+      (components.basicPay +
+        components.daAllowance +
+        components.hraAllowance +
+        components.conveyanceAllowance +
+        components.medicalAllowance +
+        components.specialAllowance +
+        components.otherAllowance) *
+        100
+    ) / 100;
+  const dailyWageRate = Math.round((monthlyGross / 26) * 100) / 100;
+
+  const pfWages = components.basicPay + components.daAllowance;
+  const pfBase = components.pfOnFullBasic ? pfWages : Math.min(pfWages, epfCeiling);
+  const epfEmployee = emp.pfApplicable ? Math.round(pfBase * epfEmpRate) : 0;
+  const epfEmployer = emp.pfApplicable ? Math.round(pfBase * epfErRate) : 0;
+
+  const esiEligible = emp.esiApplicable && monthlyGross > 0 && monthlyGross <= esiCeiling;
+  const esiEmployee = esiEligible ? Math.ceil(monthlyGross * esiEmpRate) : 0;
+  const esiEmployer = esiEligible ? Math.ceil(monthlyGross * esiErRate) : 0;
+
+  const professionalTax = emp.ptApplicable ? computeWestBengalPT(monthlyGross, ptRule) : 0;
+  const lwfEmployee = emp.lwfApplicable && lwfRule ? Math.round(num(lwfRule.employeeRatePercent)) : 0;
+  const tdsEstimate = emp.tdsApplicable && monthlyGross > 60000 ? Math.round((monthlyGross - 60000) * 0.1) : 0;
+
+  const totalDeductions = epfEmployee + esiEmployee + professionalTax + lwfEmployee + tdsEstimate;
+  const estimatedNetPay = Math.max(0, Math.round((monthlyGross - totalDeductions) * 100) / 100);
+  const monthlyCtc = Math.round((monthlyGross + epfEmployer + esiEmployer) * 100) / 100;
+  const annualCtc = Math.round(monthlyCtc * 12 * 100) / 100;
+
+  return {
+    monthlyGross,
+    dailyWageRate,
+    pfBase,
+    epfEmployee,
+    epfEmployer,
+    esiEligible,
+    esiEmployee,
+    esiEmployer,
+    professionalTax,
+    lwfEmployee,
+    tdsEstimate,
+    totalDeductions,
+    estimatedNetPay,
+    monthlyCtc,
+    annualCtc,
+  };
+}
+
+siddhiRouter.get('/salary-structures', async (_req: AuthRequest, res: Response) => {
+  try {
+    const [emps, savedStructures, depts, desigs, cats, rules] = await Promise.all([
+      db.select().from(s.employees).orderBy(asc(s.employees.employeeCode)),
+      db.select().from(s.employeeSalaryStructures),
+      db.select().from(s.departments),
+      db.select().from(s.designations),
+      db.select().from(s.employeeCategories),
+      db.select().from(s.statutoryRules),
+    ]);
+
+    const structMap = new Map(savedStructures.map((st) => [st.employeeId, st]));
+    const dMap = new Map(depts.map((d) => [d.id, d.name]));
+    const dgMap = new Map(desigs.map((d) => [d.id, d.name]));
+    const cMap = new Map(cats.map((c) => [c.id, c.name]));
+
+    const epfRule = rules.find((r) => r.schemeCode === 'EPF');
+    const esiRule = rules.find((r) => r.schemeCode === 'ESIC');
+    const ptRule = rules.find((r) => r.schemeCode === 'WB_PT');
+    const lwfRule = rules.find((r) => r.schemeCode === 'WB_LWF');
+
+    const structures = emps.map((emp) => {
+      const saved = structMap.get(emp.id);
+      const fallbackGross = num(emp.monthlyGrossSalary) || num(emp.dailyWageRate) * 26;
+
+      const basicPay = saved ? num(saved.basicPay) : Math.round(fallbackGross * 0.5);
+      const daAllowance = saved ? num(saved.daAllowance) : Math.round(fallbackGross * 0.2);
+      const hraAllowance = saved ? num(saved.hraAllowance) : Math.round(fallbackGross * 0.15);
+      const conveyanceAllowance = saved ? num(saved.conveyanceAllowance) : Math.round(fallbackGross * 0.05);
+      const medicalAllowance = saved ? num(saved.medicalAllowance) : Math.round(fallbackGross * 0.05);
+      const specialAllowance = saved
+        ? num(saved.specialAllowance)
+        : Math.max(0, Math.round(fallbackGross - (basicPay + daAllowance + hraAllowance + conveyanceAllowance + medicalAllowance)));
+      const otherAllowance = saved ? num(saved.otherAllowance) : 0;
+      const pfOnFullBasic = saved ? Boolean(saved.pfOnFullBasic) : false;
+
+      const metrics = computeSalaryBreakupMetrics(
+        emp,
+        {
+          basicPay,
+          daAllowance,
+          hraAllowance,
+          conveyanceAllowance,
+          medicalAllowance,
+          specialAllowance,
+          otherAllowance,
+          pfOnFullBasic,
+        },
+        rules
+      );
+
+      return {
+        employeeId: emp.id,
+        employeeCode: emp.employeeCode,
+        ticketNo: emp.ticketNo,
+        employeeName: emp.displayName,
+        departmentName: dMap.get(emp.departmentId) || 'Unassigned',
+        designationName: dgMap.get(emp.designationId) || '',
+        categoryName: cMap.get(emp.categoryId) || '',
+        employmentStatus: emp.employmentStatus,
+        wageBasis: emp.wageBasis,
+        payCycle: emp.payCycle,
+        pfApplicable: emp.pfApplicable,
+        pfTrustApplicable: emp.pfTrustApplicable,
+        esiApplicable: emp.esiApplicable,
+        ptApplicable: emp.ptApplicable,
+        lwfApplicable: emp.lwfApplicable,
+        tdsApplicable: emp.tdsApplicable,
+        isConfigured: Boolean(saved),
+        effectiveFrom: saved?.effectiveFrom || emp.dateOfJoining || todayIso(),
+        basicPay,
+        daAllowance,
+        hraAllowance,
+        conveyanceAllowance,
+        medicalAllowance,
+        specialAllowance,
+        otherAllowance,
+        pfOnFullBasic,
+        remarks: saved?.remarks || '',
+        updatedAt: saved?.updatedAt || emp.updatedAt,
+        ...metrics,
+      };
+    });
+
+    return res.json({
+      structures,
+      statutoryConfig: {
+        epfCeiling: num(epfRule?.wageCeiling, 15000),
+        epfEmpRatePercent: num(epfRule?.employeeRatePercent, 12),
+        epfErRatePercent: num(epfRule?.employerRatePercent, 13),
+        esiCeiling: num(esiRule?.wageCeiling, 21000),
+        esiEmpRatePercent: num(esiRule?.employeeRatePercent, 0.75),
+        esiErRatePercent: num(esiRule?.employerRatePercent, 3.25),
+        lwfEmployee: lwfRule ? Math.round(num(lwfRule.employeeRatePercent)) : 3,
+        ptSlabs: Array.isArray(ptRule?.slabConfigJson)
+          ? ptRule!.slabConfigJson
+          : [
+              { min: 0, max: 10000, tax: 0 },
+              { min: 10001, max: 15000, tax: 110 },
+              { min: 15001, max: 25000, tax: 130 },
+              { min: 25001, max: 40000, tax: 150 },
+              { min: 40001, max: null, tax: 200 },
+            ],
+      },
+    });
+  } catch (error) {
+    console.error('GET /salary-structures failed:', error);
+    return res.status(500).json({ error: 'Failed to load employee salary structures.' });
+  }
+});
+
+siddhiRouter.put('/salary-structures/:employeeId', async (req: AuthRequest, res: Response) => {
+  try {
+    const employeeId = Number(req.params.employeeId);
+    if (!Number.isInteger(employeeId) || employeeId <= 0) {
+      return res.status(400).json({ error: 'Invalid employee ID.' });
+    }
+
+    const [emp] = await db.select().from(s.employees).where(eq(s.employees.id, employeeId));
+    if (!emp) return res.status(404).json({ error: 'Employee not found.' });
+
+    const b = req.body || {};
+    const basicPay = Math.max(0, num(b.basicPay));
+    const daAllowance = Math.max(0, num(b.daAllowance));
+    const hraAllowance = Math.max(0, num(b.hraAllowance));
+    const conveyanceAllowance = Math.max(0, num(b.conveyanceAllowance));
+    const medicalAllowance = Math.max(0, num(b.medicalAllowance));
+    const specialAllowance = Math.max(0, num(b.specialAllowance));
+    const otherAllowance = Math.max(0, num(b.otherAllowance));
+    const pfOnFullBasic = Boolean(b.pfOnFullBasic);
+
+    const grossTotal = basicPay + daAllowance + hraAllowance + conveyanceAllowance + medicalAllowance + specialAllowance + otherAllowance;
+    if (grossTotal <= 0) {
+      return res.status(400).json({ error: 'Total monthly gross salary must be greater than ₹0.' });
+    }
+
+    const validWageBases = ['MONTHLY', 'DAILY', 'PIECE_RATE'];
+    const validPayCycles = ['MONTHLY', 'FORTNIGHTLY', 'WEEKLY'];
+    const nextWageBasis = validWageBases.includes(b.wageBasis) ? b.wageBasis : emp.wageBasis;
+    const nextPayCycle = validPayCycles.includes(b.payCycle) ? b.payCycle : emp.payCycle;
+    const nextFlags = {
+      pfApplicable: b.pfApplicable !== undefined ? Boolean(b.pfApplicable) : emp.pfApplicable,
+      pfTrustApplicable: b.pfTrustApplicable !== undefined ? Boolean(b.pfTrustApplicable) : emp.pfTrustApplicable,
+      esiApplicable: b.esiApplicable !== undefined ? Boolean(b.esiApplicable) : emp.esiApplicable,
+      ptApplicable: b.ptApplicable !== undefined ? Boolean(b.ptApplicable) : emp.ptApplicable,
+      lwfApplicable: b.lwfApplicable !== undefined ? Boolean(b.lwfApplicable) : emp.lwfApplicable,
+      tdsApplicable: b.tdsApplicable !== undefined ? Boolean(b.tdsApplicable) : emp.tdsApplicable,
+    };
+
+    const rules = await db.select().from(s.statutoryRules);
+    const metrics = computeSalaryBreakupMetrics(
+      nextFlags,
+      {
+        basicPay,
+        daAllowance,
+        hraAllowance,
+        conveyanceAllowance,
+        medicalAllowance,
+        specialAllowance,
+        otherAllowance,
+        pfOnFullBasic,
+      },
+      rules
+    );
+
+    const effectiveFrom = typeof b.effectiveFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.effectiveFrom)
+      ? b.effectiveFrom
+      : todayIso();
+    const remarks = typeof b.remarks === 'string' ? b.remarks.trim().slice(0, 500) : null;
+
+    const [existingStruct] = await db
+      .select()
+      .from(s.employeeSalaryStructures)
+      .where(eq(s.employeeSalaryStructures.employeeId, employeeId));
+
+    const [saved] = await db
+      .insert(s.employeeSalaryStructures)
+      .values({
+        employeeId,
+        effectiveFrom,
+        basicPay: moneyStr(basicPay),
+        daAllowance: moneyStr(daAllowance),
+        hraAllowance: moneyStr(hraAllowance),
+        conveyanceAllowance: moneyStr(conveyanceAllowance),
+        medicalAllowance: moneyStr(medicalAllowance),
+        specialAllowance: moneyStr(specialAllowance),
+        otherAllowance: moneyStr(otherAllowance),
+        monthlyGross: moneyStr(metrics.monthlyGross),
+        dailyWageRate: moneyStr(metrics.dailyWageRate),
+        employerEpfMonthly: moneyStr(metrics.epfEmployer),
+        employerEsiMonthly: moneyStr(metrics.esiEmployer),
+        monthlyCtc: moneyStr(metrics.monthlyCtc),
+        annualCtc: moneyStr(metrics.annualCtc),
+        pfOnFullBasic,
+        remarks,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: s.employeeSalaryStructures.employeeId,
+        set: {
+          effectiveFrom,
+          basicPay: moneyStr(basicPay),
+          daAllowance: moneyStr(daAllowance),
+          hraAllowance: moneyStr(hraAllowance),
+          conveyanceAllowance: moneyStr(conveyanceAllowance),
+          medicalAllowance: moneyStr(medicalAllowance),
+          specialAllowance: moneyStr(specialAllowance),
+          otherAllowance: moneyStr(otherAllowance),
+          monthlyGross: moneyStr(metrics.monthlyGross),
+          dailyWageRate: moneyStr(metrics.dailyWageRate),
+          employerEpfMonthly: moneyStr(metrics.epfEmployer),
+          employerEsiMonthly: moneyStr(metrics.esiEmployer),
+          monthlyCtc: moneyStr(metrics.monthlyCtc),
+          annualCtc: moneyStr(metrics.annualCtc),
+          pfOnFullBasic,
+          remarks,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+
+    await db
+      .update(s.employees)
+      .set({
+        wageBasis: nextWageBasis,
+        payCycle: nextPayCycle,
+        monthlyGrossSalary: moneyStr(metrics.monthlyGross),
+        dailyWageRate: moneyStr(metrics.dailyWageRate),
+        ...nextFlags,
+        rowVersion: emp.rowVersion + 1,
+        updatedAt: new Date(),
+      })
+      .where(eq(s.employees.id, employeeId));
+
+    await writeAudit(
+      req,
+      'SALARY_STRUCTURE',
+      'employee_salary_structures',
+      employeeId,
+      'UPSERT',
+      `Saved salary breakup for ${emp.employeeCode} (${emp.displayName}): Monthly Gross ₹${metrics.monthlyGross.toFixed(2)}, Annual CTC ₹${metrics.annualCtc.toFixed(2)}`,
+      existingStruct || null,
+      saved
+    );
+
+    return res.json({
+      structure: {
+        ...saved,
+        employeeCode: emp.employeeCode,
+        employeeName: emp.displayName,
+        wageBasis: nextWageBasis,
+        payCycle: nextPayCycle,
+        ...nextFlags,
+        basicPay,
+        daAllowance,
+        hraAllowance,
+        conveyanceAllowance,
+        medicalAllowance,
+        specialAllowance,
+        otherAllowance,
+        pfOnFullBasic,
+        ...metrics,
+      },
+    });
+  } catch (error) {
+    console.error('PUT /salary-structures/:employeeId failed:', error);
+    return res.status(400).json({ error: 'Failed to save employee salary structure.' });
+  }
+});
+
+// ============================================================================
 // MODULES 18-24: PAYROLL ENGINE, LOANS, STATUTORY, BONUS/GRATUITY & JOURNALS
 // ============================================================================
 siddhiRouter.get('/payroll', async (_req: AuthRequest, res: Response) => {
@@ -2197,8 +2605,9 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
     if (!period) return res.status(404).json({ error: 'Pay period not found.' });
     if (period.status === 'LOCKED_PAID') return res.status(409).json({ error: 'Pay period is already locked and paid.' });
 
-    const [emps, rules, attRows, otRows, prodRows, loanRows, canteenRows, depts, costCenters, shifts] = await Promise.all([
+    const [emps, salaryStructs, rules, attRows, otRows, prodRows, loanRows, canteenRows, depts, costCenters, shifts] = await Promise.all([
       db.select().from(s.employees),
+      db.select().from(s.employeeSalaryStructures),
       db.select().from(s.statutoryRules),
       db.select().from(s.dailyAttendance).where(and(gte(s.dailyAttendance.workDate, period.periodStart), lte(s.dailyAttendance.workDate, period.periodEnd))),
       db.select().from(s.overtimeRecords).where(and(gte(s.overtimeRecords.workDate, period.periodStart), lte(s.overtimeRecords.workDate, period.periodEnd))),
@@ -2229,6 +2638,7 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
     const deptMap = new Map(depts.map((d) => [d.id, d]));
     const ccMap = new Map(costCenters.map((c) => [c.id, c]));
     const shMap = new Map(shifts.map((sh) => [sh.id, sh]));
+    const structMap = new Map(salaryStructs.map((st) => [st.employeeId, st]));
 
     const activeEmps = emps.filter((e) => ['ACTIVE', 'PROBATION', 'NOTICE'].includes(e.employmentStatus));
 
@@ -2250,6 +2660,7 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
       const empProd = prodRows.filter((p) => p.employeeId === emp.id);
       const empLoans = loanRows.filter((l) => l.employeeId === emp.id && l.deductFromPayroll && num(l.balanceRemaining) > 0);
       const empCanteen = canteenRows.filter((c) => c.employeeId === emp.id);
+      const empStruct = structMap.get(emp.id);
 
       // Attendance payable days (fallback to 26 standard mill days if period only has partial sample attendance)
       const recordedPayable = empAtt.reduce((acc, a) => acc + num(a.payableDayFraction), 0);
@@ -2265,6 +2676,7 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
       let pieceRateWages = 0;
       let minWageAdj = 0;
       let productionIncentive = 0;
+      let salaryBreakupTrace: Record<string, number | boolean> | null = null;
 
       if (emp.wageBasis === 'PIECE_RATE') {
         pieceRateWages = empProd.reduce((acc, p) => acc + num(p.pieceWageAmount), 0);
@@ -2281,6 +2693,28 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
         }
         basicWage = (pieceRateWages + minWageAdj) * 0.65;
         daAllowance = (pieceRateWages + minWageAdj) * 0.35;
+      } else if (empStruct && num(empStruct.monthlyGross) > 0) {
+        const ratio = payableDays / standardDays;
+        const pBasic = num(empStruct.basicPay) * ratio;
+        const pDa = num(empStruct.daAllowance) * ratio;
+        const pHra = num(empStruct.hraAllowance) * ratio;
+        const pConv = num(empStruct.conveyanceAllowance) * ratio;
+        const pMed = num(empStruct.medicalAllowance) * ratio;
+        const pSpec = num(empStruct.specialAllowance) * ratio;
+        const pOther = num(empStruct.otherAllowance) * ratio;
+        basicWage = pBasic;
+        daAllowance = pDa;
+        hraAllowance = pHra + pConv + pMed + pSpec + pOther;
+        salaryBreakupTrace = {
+          configuredStructure: true,
+          basicPay: Number(pBasic.toFixed(2)),
+          daAllowance: Number(pDa.toFixed(2)),
+          hraAllowance: Number(pHra.toFixed(2)),
+          conveyanceAllowance: Number(pConv.toFixed(2)),
+          medicalAllowance: Number(pMed.toFixed(2)),
+          specialAllowance: Number(pSpec.toFixed(2)),
+          otherAllowance: Number(pOther.toFixed(2)),
+        };
       } else if (emp.wageBasis === 'DAILY') {
         const dayTotal = payableDays * num(emp.dailyWageRate);
         basicWage = dayTotal * 0.6;
@@ -2301,8 +2735,8 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
       const baseEarnings = emp.wageBasis === 'PIECE_RATE' ? pieceRateWages + minWageAdj : basicWage + daAllowance + hraAllowance;
       const grossEarnings = Math.round((baseEarnings + shiftAllowance + overtimeWages + productionIncentive) * 100) / 100;
 
-      // Statutory Deductions (driven purely by configurable statutory_rules)
-      const pfBase = Math.min(basicWage + daAllowance, epfCeiling);
+      // Statutory Deductions (driven purely by configurable statutory_rules & employee salary structure)
+      const pfBase = empStruct?.pfOnFullBasic ? basicWage + daAllowance : Math.min(basicWage + daAllowance, epfCeiling);
       const epfEmployee = emp.pfApplicable ? Math.round(pfBase * epfEmpRate) : 0;
       const epfEmployer = emp.pfApplicable ? Math.round(pfBase * epfErRate) : 0;
 
@@ -2325,7 +2759,14 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
         wageBasis: emp.wageBasis,
         payableDays,
         lopDays,
+        salaryBreakup: salaryBreakupTrace || {
+          configuredStructure: false,
+          basicPay: Number(basicWage.toFixed(2)),
+          daAllowance: Number(daAllowance.toFixed(2)),
+          hraAllowance: Number(hraAllowance.toFixed(2)),
+        },
         pfBase: Number(pfBase.toFixed(2)),
+        pfOnFullBasic: Boolean(empStruct?.pfOnFullBasic),
         epfRates: { employee: `${(epfEmpRate * 100).toFixed(2)}%`, employer: `${(epfErRate * 100).toFixed(2)}%`, ceiling: epfCeiling },
         esiEligible,
         wbPtApplied: professionalTax,

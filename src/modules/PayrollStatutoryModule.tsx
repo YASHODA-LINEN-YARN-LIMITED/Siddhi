@@ -1,14 +1,35 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Play, Lock, RotateCcw, IndianRupee, Landmark, Scale, Award, Wallet } from 'lucide-react';
+import { Play, Lock, RotateCcw, IndianRupee, Landmark, Scale, Award, Wallet, SlidersHorizontal, Calculator } from 'lucide-react';
 import { apiFetch, formatINR, formatINRDecimal } from '../services/siddhiApi';
+import { SalaryBreakupEditor, SalaryStructureRow, StatutoryConfig } from '../components/SalaryBreakupEditor';
 
 interface PayrollStatutoryModuleProps {
   globalQuery: string;
 }
 
+const DEFAULT_STATUTORY_CONFIG: StatutoryConfig = {
+  epfCeiling: 15000,
+  epfEmpRatePercent: 12,
+  epfErRatePercent: 13,
+  esiCeiling: 21000,
+  esiEmpRatePercent: 0.75,
+  esiErRatePercent: 3.25,
+  lwfEmployee: 3,
+  ptSlabs: [
+    { min: 0, max: 10000, tax: 0 },
+    { min: 10001, max: 15000, tax: 110 },
+    { min: 15001, max: 25000, tax: 130 },
+    { min: 25001, max: 40000, tax: 150 },
+    { min: 40001, max: null, tax: 200 },
+  ],
+};
+
 export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ globalQuery }) => {
-  const [tab, setTab] = useState<'runs' | 'loans' | 'statutory' | 'bonus' | 'journals'>('runs');
+  const [tab, setTab] = useState<'structures' | 'runs' | 'loans' | 'statutory' | 'bonus' | 'journals'>('structures');
   const [data, setData] = useState<any>(null);
+  const [structures, setStructures] = useState<SalaryStructureRow[]>([]);
+  const [statutoryConfig, setStatutoryConfig] = useState<StatutoryConfig>(DEFAULT_STATUTORY_CONFIG);
+  const [editingStructure, setEditingStructure] = useState<SalaryStructureRow | null>(null);
   const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSlip, setSelectedSlip] = useState<any>(null);
@@ -21,9 +42,17 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [pay, empRes] = await Promise.all([apiFetch('/payroll'), apiFetch('/employees')]);
+      const [pay, empRes, structRes] = await Promise.all([
+        apiFetch('/payroll'),
+        apiFetch('/employees'),
+        apiFetch('/salary-structures'),
+      ]);
       setData(pay);
       setEmployees(empRes.employees || []);
+      setStructures(structRes.structures || []);
+      if (structRes.statutoryConfig) {
+        setStatutoryConfig(structRes.statutoryConfig);
+      }
       if (empRes.employees?.[0] && !loanForm.employeeId) {
         const firstEmp = String(empRes.employees[0].id);
         setLoanForm((p) => ({ ...p, employeeId: firstEmp }));
@@ -150,6 +179,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
 
       <div className="flex flex-wrap gap-1.5 text-xs font-medium border-b border-slate-200 dark:border-slate-800 pb-3">
         {[
+          { id: 'structures', label: `Salary Structure & Breakup (${structures.length})`, icon: SlidersHorizontal },
           { id: 'runs', label: `Payroll Engine (${data?.periods?.length || 0})`, icon: IndianRupee },
           { id: 'loans', label: `Loans & Advances (${data?.loans?.length || 0})`, icon: Wallet },
           { id: 'statutory', label: `EPF / ESIC / WB PT Rules (${data?.statutoryRules?.length || 0})`, icon: Scale },
@@ -163,7 +193,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
               type="button"
               onClick={() => setTab(item.id as any)}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md cursor-pointer ${
-                tab === item.id ? 'bg-teal-700 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                tab === item.id ? 'bg-[#C82333] text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -172,6 +202,136 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
           );
         })}
       </div>
+
+      {/* TAB 0: EMPLOYEE FULL SALARY & COMPONENT BREAKUP */}
+      {tab === 'structures' && (
+        <div className="space-y-5">
+          {/* Summary Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+              <div className="text-[11px] text-slate-500">Monthly Gross Roll</div>
+              <div className="text-lg font-bold font-mono tabular-nums mt-1">
+                {formatINR(structures.reduce((acc, s) => acc + Number(s.monthlyGross || 0), 0))}
+              </div>
+            </div>
+            <div className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+              <div className="text-[11px] text-slate-500">Est. Monthly Net In-Hand</div>
+              <div className="text-lg font-bold font-mono tabular-nums mt-1 text-emerald-700 dark:text-emerald-400">
+                {formatINR(structures.reduce((acc, s) => acc + Number(s.estimatedNetPay || 0), 0))}
+              </div>
+            </div>
+            <div className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+              <div className="text-[11px] text-slate-500">Monthly Employer CTC</div>
+              <div className="text-lg font-bold font-mono tabular-nums mt-1">
+                {formatINR(structures.reduce((acc, s) => acc + Number(s.monthlyCtc || 0), 0))}
+              </div>
+            </div>
+            <div className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+              <div className="text-[11px] text-slate-500">Annual CTC Budget</div>
+              <div className="text-lg font-bold font-mono tabular-nums mt-1 text-[#8F1D58] dark:text-[#F472B6]">
+                {formatINR(structures.reduce((acc, s) => acc + Number(s.annualCtc || 0), 0))}
+              </div>
+            </div>
+          </div>
+
+          {editingStructure && (
+            <SalaryBreakupEditor
+              key={editingStructure.employeeId}
+              structure={editingStructure}
+              statutoryConfig={statutoryConfig}
+              onSaved={async (message) => {
+                setEditingStructure(null);
+                notify('ok', message);
+                await loadAll();
+              }}
+              onClose={() => setEditingStructure(null)}
+            />
+          )}
+
+          <div className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold">Employee Full Salary &amp; Component Breakup Master</h3>
+                <p className="text-[11px] text-slate-500">
+                  Enter Basic, DA, HRA, Conveyance, Medical, Special &amp; Other Allowances per employee. Saved breakups feed directly into Payroll Engine runs.
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Employee</th>
+                    <th className="px-4 py-3 font-medium text-right">Basic</th>
+                    <th className="px-4 py-3 font-medium text-right">DA</th>
+                    <th className="px-4 py-3 font-medium text-right">HRA</th>
+                    <th className="px-4 py-3 font-medium text-right">Other Allow.</th>
+                    <th className="px-4 py-3 font-medium text-right">Monthly Gross</th>
+                    <th className="px-4 py-3 font-medium text-right">Est. Net Pay</th>
+                    <th className="px-4 py-3 font-medium text-right">Annual CTC</th>
+                    <th className="px-4 py-3 font-medium text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {structures
+                    .filter(
+                      (s) =>
+                        !q ||
+                        s.employeeName.toLowerCase().includes(q) ||
+                        s.employeeCode.toLowerCase().includes(q) ||
+                        s.departmentName.toLowerCase().includes(q)
+                    )
+                    .map((s) => {
+                      const otherSum =
+                        Number(s.conveyanceAllowance || 0) +
+                        Number(s.medicalAllowance || 0) +
+                        Number(s.specialAllowance || 0) +
+                        Number(s.otherAllowance || 0);
+                      return (
+                        <tr
+                          key={s.employeeId}
+                          className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/40 ${
+                            editingStructure?.employeeId === s.employeeId ? 'bg-rose-50/50 dark:bg-rose-950/20' : ''
+                          }`}
+                        >
+                          <td className="px-4 py-2.5">
+                            <div className="font-semibold text-slate-900 dark:text-slate-100">
+                              {s.employeeCode} · {s.employeeName}
+                            </div>
+                            <div className="text-[11px] text-slate-500 font-mono">
+                              {s.departmentName} · {s.wageBasis} · {s.isConfigured ? 'Custom Breakup' : 'Default Split'}
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatINR(s.basicPay)}</td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatINR(s.daAllowance)}</td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatINR(s.hraAllowance)}</td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-500">{formatINR(otherSum)}</td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold">{formatINR(s.monthlyGross)}</td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                            {formatINR(s.estimatedNetPay)}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#8F1D58] dark:text-[#F472B6] font-semibold">
+                            {formatINR(s.annualCtc)}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setEditingStructure(s)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#C82333] hover:bg-[#A31927] text-white font-semibold cursor-pointer"
+                            >
+                              <Calculator className="w-3 h-3" />
+                              Edit Breakup
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: PAYROLL PERIODS & PAYSLIPS */}
       {tab === 'runs' && (
