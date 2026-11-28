@@ -47,8 +47,8 @@ export const SignInGate: React.FC = () => {
         </div>
 
         <div className="relative z-10 pt-6 border-t border-white/20 text-xs text-rose-50/85 flex items-center justify-between">
-          <span>IST (Asia/Kolkata) · INR (₹)</span>
-          <span>English · বাংলা · हिन्दी</span>
+          <span>Madhya Pradesh · IST · INR (₹)</span>
+          <span>English · हिन्दी</span>
         </div>
       </div>
 

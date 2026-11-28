@@ -4,7 +4,7 @@
 // where no Node.js Express server is running. Persists all data in localStorage.
 // ============================================================================
 
-const STORAGE_KEY = 'siddhi_hrms_local_store_v2';
+const STORAGE_KEY = 'siddhi_hrms_local_store_v3_mp';
 const AUTH_KEY = 'siddhi_hrms_local_auth_v2';
 
 function todayIso(): string {
@@ -215,21 +215,26 @@ function nextId(db: LocalDb): number {
   return db.seq;
 }
 
-function computeWestBengalPT(grossMonthly: number, ptRule?: any): number {
+function computeMadhyaPradeshPT(grossMonthly: number, ptRule?: any, periodMonth?: number): number {
   const slabs = Array.isArray(ptRule?.slabConfigJson)
     ? ptRule.slabConfigJson
     : [
-        { min: 0, max: 10000, tax: 0 },
-        { min: 10001, max: 15000, tax: 110 },
-        { min: 15001, max: 25000, tax: 130 },
-        { min: 25001, max: 40000, tax: 150 },
-        { min: 40001, max: null, tax: 200 },
+        { min: 0, max: 18750, tax: 0 },
+        { min: 18751, max: 25000, tax: 125 },
+        { min: 25001, max: 33333, tax: 166 },
+        { min: 33334, max: null, tax: 208 },
       ];
   for (const sl of slabs) {
     const low = sl.min ?? sl.from ?? 0;
     const high = sl.max !== undefined ? sl.max : sl.to ?? null;
     if (grossMonthly >= low && (high === null || grossMonthly <= high)) {
-      return Number(sl.tax) || 0;
+      let tax = Number(sl.tax) || 0;
+      // MP Vritti Kar March rounding adjustment (₹2,000/yr or ₹2,500/yr cap)
+      if (periodMonth === 3) {
+        if (tax === 166) tax = 174;
+        if (tax === 208) tax = 212;
+      }
+      return tax;
     }
   }
   return 0;
@@ -238,8 +243,8 @@ function computeWestBengalPT(grossMonthly: number, ptRule?: any): number {
 function computeSalaryBreakupMetrics(emp: any, comp: any, rules: any[]) {
   const epfRule = rules.find((r) => r.schemeCode === 'EPF');
   const esiRule = rules.find((r) => r.schemeCode === 'ESIC');
-  const ptRule = rules.find((r) => r.schemeCode === 'WB_PT');
-  const lwfRule = rules.find((r) => r.schemeCode === 'WB_LWF');
+  const ptRule = rules.find((r) => r.schemeCode === 'MP_PT' || r.schemeCode === 'WB_PT');
+  const lwfRule = rules.find((r) => r.schemeCode === 'MP_LWF' || r.schemeCode === 'WB_LWF');
 
   const epfCeiling = num(epfRule?.wageCeiling, 15000);
   const epfEmpRate = num(epfRule?.employeeRatePercent, 12) / 100;
@@ -270,8 +275,10 @@ function computeSalaryBreakupMetrics(emp: any, comp: any, rules: any[]) {
   const esiEmployee = esiEligible ? Math.ceil(monthlyGross * esiEmpRate) : 0;
   const esiEmployer = esiEligible ? Math.ceil(monthlyGross * esiErRate) : 0;
 
-  const professionalTax = emp.ptApplicable ? computeWestBengalPT(monthlyGross, ptRule) : 0;
-  const lwfEmployee = emp.lwfApplicable && lwfRule ? Math.round(num(lwfRule.employeeRatePercent)) : 0;
+  const professionalTax = emp.ptApplicable ? computeMadhyaPradeshPT(monthlyGross, ptRule) : 0;
+  const currentMonth = new Date().getMonth() + 1;
+  const isLwfMonth = currentMonth === 6 || currentMonth === 12;
+  const lwfEmployee = emp.lwfApplicable && lwfRule && isLwfMonth ? Math.round(num(lwfRule.employeeRatePercent)) : 0;
   const tdsEstimate = emp.tdsApplicable && monthlyGross > 60000 ? Math.round((monthlyGross - 60000) * 0.1) : 0;
 
   const totalDeductions = epfEmployee + esiEmployee + professionalTax + lwfEmployee + tdsEstimate;
@@ -305,8 +312,10 @@ function runPayrollCalcInDb(db: LocalDb, periodId: number) {
 
   const epfRule = db.statutoryRules.find((r) => r.schemeCode === 'EPF');
   const esiRule = db.statutoryRules.find((r) => r.schemeCode === 'ESIC');
-  const ptRule = db.statutoryRules.find((r) => r.schemeCode === 'WB_PT');
-  const lwfRule = db.statutoryRules.find((r) => r.schemeCode === 'WB_LWF');
+  const ptRule = db.statutoryRules.find((r) => r.schemeCode === 'MP_PT' || r.schemeCode === 'WB_PT');
+  const lwfRule = db.statutoryRules.find((r) => r.schemeCode === 'MP_LWF' || r.schemeCode === 'WB_LWF');
+  const periodMonth = Number(String(period.periodStart || '').slice(5, 7)) || 0;
+  const isLwfMonth = periodMonth === 6 || periodMonth === 12;
 
   const epfCeiling = num(epfRule?.wageCeiling, 15000);
   const epfEmpRate = num(epfRule?.employeeRatePercent, 12) / 100;
@@ -433,8 +442,8 @@ function runPayrollCalcInDb(db: LocalDb, periodId: number) {
     const esiEmployee = esiEligible ? Math.ceil(grossEarnings * esiEmpRate) : 0;
     const esiEmployer = esiEligible ? Math.ceil(grossEarnings * esiErRate) : 0;
 
-    const professionalTax = emp.ptApplicable ? computeWestBengalPT(grossEarnings, ptRule) : 0;
-    const lwfEmployee = emp.lwfApplicable && lwfRule ? Math.round(num(lwfRule.employeeRatePercent)) : 0;
+    const professionalTax = emp.ptApplicable ? computeMadhyaPradeshPT(grossEarnings, ptRule, periodMonth) : 0;
+    const lwfEmployee = emp.lwfApplicable && lwfRule && isLwfMonth ? Math.round(num(lwfRule.employeeRatePercent)) : 0;
     const tdsTax = emp.tdsApplicable && grossEarnings > 60000 ? Math.round((grossEarnings - 60000) * 0.1) : 0;
 
     const loanRecovery = empLoans.reduce((acc, l) => acc + Math.min(num(l.monthlyEmi), num(l.balanceRemaining)), 0);
@@ -458,7 +467,8 @@ function runPayrollCalcInDb(db: LocalDb, periodId: number) {
       pfOnFullBasic: Boolean(empStruct?.pfOnFullBasic),
       epfRates: { employee: `${(epfEmpRate * 100).toFixed(2)}%`, employer: `${(epfErRate * 100).toFixed(2)}%`, ceiling: epfCeiling },
       esiEligible,
-      wbPtApplied: professionalTax,
+      mpPtApplied: professionalTax,
+      mpLwfApplied: lwfEmployee,
       employerShareExcludedFromNetPay: { epfEmployer, esiEmployer },
     };
 
@@ -639,10 +649,12 @@ function createInitialLocalDb(): LocalDb {
     ],
     holidays: [
       { id: 1, holidayDate: '2026-01-26', name: 'Republic Day', holidayType: 'NATIONAL', isPaid: true, financialYear: '2025-26' },
-      { id: 2, holidayDate: '2026-08-15', name: 'Independence Day', holidayType: 'NATIONAL', isPaid: true, financialYear: '2026-27' },
-      { id: 3, holidayDate: '2026-10-02', name: 'Gandhi Jayanti', holidayType: 'NATIONAL', isPaid: true, financialYear: '2026-27' },
-      { id: 4, holidayDate: '2026-10-19', name: 'Durga Puja – Maha Ashtami', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2026-27' },
-      { id: 5, holidayDate: '2026-11-08', name: 'Kali Puja / Diwali', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2026-27' },
+      { id: 2, holidayDate: '2026-03-04', name: 'Holi', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2025-26' },
+      { id: 3, holidayDate: '2026-08-15', name: 'Independence Day', holidayType: 'NATIONAL', isPaid: true, financialYear: '2026-27' },
+      { id: 4, holidayDate: '2026-10-02', name: 'Gandhi Jayanti', holidayType: 'NATIONAL', isPaid: true, financialYear: '2026-27' },
+      { id: 5, holidayDate: '2026-10-20', name: 'Dussehra (Vijayadashami)', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2026-27' },
+      { id: 6, holidayDate: '2026-11-01', name: 'Madhya Pradesh Foundation Day', holidayType: 'STATE', isPaid: true, financialYear: '2026-27' },
+      { id: 7, holidayDate: '2026-11-08', name: 'Diwali (Deepavali)', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2026-27' },
     ],
     leaveTypes: [
       { id: 1, code: 'PL', name: 'Privilege / Earned Leave (Factories Act)', annualEntitlement: '15.00', maxAccumulation: '45.00', isPaid: true, encashable: true },
@@ -651,33 +663,32 @@ function createInitialLocalDb(): LocalDb {
       { id: 4, code: 'CO', name: 'Compensatory Off', annualEntitlement: '0.00', maxAccumulation: '10.00', isPaid: true, encashable: false },
     ],
     productionActivities: [
-      { id: 1, code: 'WEAVE-SACK', name: 'Sacking Cloth Loom Weaving (Cut/100m)', departmentId: 3, unitName: 'Cuts', ratePerUnit: '34.5000', minDailyWageGuarantee: '565.0000', dailyTargetQty: '18.00', incentivePerExcessUnit: '14.0000' },
-      { id: 2, code: 'SPIN-WARP', name: 'Warp Yarn Spinning Frame Doffing', departmentId: 2, unitName: 'Doffs', ratePerUnit: '26.0000', minDailyWageGuarantee: '550.0000', dailyTargetQty: '22.00', incentivePerExcessUnit: '10.0000' },
-      { id: 3, code: 'BALE-HYD', name: 'Hydraulic Press Standard 300-Bag Bale', departmentId: 4, unitName: 'Bales', ratePerUnit: '42.0000', minDailyWageGuarantee: '510.0000', dailyTargetQty: '13.00', incentivePerExcessUnit: '18.0000' },
+      { id: 1, code: 'WEAVE-SACK', name: 'Linen Cloth Loom Weaving (Cut/100m)', departmentId: 3, unitName: 'Cuts', ratePerUnit: '34.5000', minDailyWageGuarantee: '565.0000', dailyTargetQty: '18.00', incentivePerExcessUnit: '14.0000' },
+      { id: 2, code: 'SPIN-WARP', name: 'Linen Yarn Spinning Frame Doffing', departmentId: 2, unitName: 'Doffs', ratePerUnit: '26.0000', minDailyWageGuarantee: '550.0000', dailyTargetQty: '22.00', incentivePerExcessUnit: '10.0000' },
+      { id: 3, code: 'BALE-HYD', name: 'Hydraulic Press Standard Bale Packing', departmentId: 4, unitName: 'Bales', ratePerUnit: '42.0000', minDailyWageGuarantee: '510.0000', dailyTargetQty: '13.00', incentivePerExcessUnit: '18.0000' },
     ],
     statutoryRules: [
-      { id: 1, schemeCode: 'EPF', schemeName: 'Employees Provident Fund (EPFO / Exempted Mill Trust)', stateOrAuthority: 'EPFO Central', effectiveFrom: '2026-04-01', wageCeiling: '15000.0000', employeeRatePercent: '12.0000', employerRatePercent: '13.0000', legalReference: 'EPF & MP Act 1952 (12% Emp / 13% Er incl. EDLI & Admin)', isVerified: true },
+      { id: 1, schemeCode: 'EPF', schemeName: 'Employees Provident Fund (EPFO)', stateOrAuthority: 'EPFO Central', effectiveFrom: '2026-04-01', wageCeiling: '15000.0000', employeeRatePercent: '12.0000', employerRatePercent: '13.0000', legalReference: 'EPF & MP Act 1952 (12% Emp / 13% Er incl. EDLI & Admin)', isVerified: true },
       { id: 2, schemeCode: 'ESIC', schemeName: 'Employees State Insurance Corporation (ESIC)', stateOrAuthority: 'ESIC India', effectiveFrom: '2026-04-01', wageCeiling: '21000.0000', employeeRatePercent: '0.7500', employerRatePercent: '3.2500', legalReference: 'ESI Act 1948', isVerified: true },
       {
         id: 3,
-        schemeCode: 'WB_PT',
-        schemeName: 'West Bengal Professional Tax',
-        stateOrAuthority: 'Govt. of West Bengal',
+        schemeCode: 'MP_PT',
+        schemeName: 'Madhya Pradesh Professional Tax',
+        stateOrAuthority: 'Commercial Tax Dept., Govt. of Madhya Pradesh',
         effectiveFrom: '2026-04-01',
-        wageCeiling: '40000.0000',
+        wageCeiling: '33334.0000',
         employeeRatePercent: '0.0000',
         employerRatePercent: '0.0000',
         slabConfigJson: [
-          { min: 0, max: 10000, tax: 0 },
-          { min: 10001, max: 15000, tax: 110 },
-          { min: 15001, max: 25000, tax: 130 },
-          { min: 25001, max: 40000, tax: 150 },
-          { min: 40001, max: null, tax: 200 },
+          { min: 0, max: 18750, tax: 0 },
+          { min: 18751, max: 25000, tax: 125 },
+          { min: 25001, max: 33333, tax: 166 },
+          { min: 33334, max: null, tax: 208 },
         ],
-        legalReference: 'West Bengal State Tax on Professions Act 1979',
+        legalReference: 'MP Vritti Kar Adhiniyam, 1995 (≤₹18,750: ₹0 | ≤₹25,000: ₹125 | ≤₹33,333: ₹166 | >₹33,333: ₹208)',
         isVerified: true,
       },
-      { id: 4, schemeCode: 'WB_LWF', schemeName: 'West Bengal Labour Welfare Fund', stateOrAuthority: 'WB Labour Welfare Board', effectiveFrom: '2026-04-01', wageCeiling: '0.0000', employeeRatePercent: '3.0000', employerRatePercent: '15.0000', legalReference: 'WB LWF Act', isVerified: true },
+      { id: 4, schemeCode: 'MP_LWF', schemeName: 'Madhya Pradesh Labour Welfare Fund (Jun & Dec)', stateOrAuthority: 'MP Labour Welfare Board, Bhopal', effectiveFrom: '2026-04-01', wageCeiling: '0.0000', employeeRatePercent: '10.0000', employerRatePercent: '30.0000', legalReference: 'MP Shram Kalyan Nidhi Adhiniyam, 1982 (Half-yearly ₹10 Emp / ₹30 Er in June & Dec)', isVerified: true },
     ],
     employees: [
       { id: 1, employeeCode: 'SDH-1001', ticketNo: 'TKT-W001', cardNo: '1', firstName: 'Subrata', lastName: 'Chakraborty', displayName: 'Subrata Chakraborty', gender: 'MALE', dateOfBirth: '1978-05-31', mobileNo: '+91 98300 11201', dateOfJoining: '2011-04-12', retirementDate: '2036-05-31', departmentId: 3, sectionId: 3, designationId: 1, gradeId: 3, categoryId: 1, contractorId: null, wageBasis: 'MONTHLY', payCycle: 'MONTHLY', dailyWageRate: '923.0800', monthlyGrossSalary: '24000.0000', uanNumber: '100948210011', esicNumber: '4100829101', bankName: 'State Bank of India', bankAccountMasked: '384920194812', ifscCode: 'SBIN0001428', pfApplicable: true, pfTrustApplicable: false, esiApplicable: false, ptApplicable: true, lwfApplicable: true, tdsApplicable: false, employmentStatus: 'ACTIVE', rowVersion: 1 },
@@ -719,7 +730,7 @@ function createInitialLocalDb(): LocalDb {
       { id: 1, documentNo: 'OT-2611-4012', employeeId: 1, workDate: '2026-11-18', dayType: 'NORMAL', actualExtraMinutes: 120, eligibleMinutes: 120, approvedMinutes: 120, rateMultiplier: '2.00', hourlyWageBasis: '115.3850', computedOtAmount: '461.5400', complianceFlag: 'NORMAL', status: 'APPROVED', remarks: 'Urgent loom maintenance shift cover' },
     ],
     contractors: [
-      { id: 1, code: 'CTR-001', name: 'Howrah Industrial Manpower Services', contactPerson: 'Subhashis Chatterjee', phone: '+91 98301 44120', pan: 'AABCH8812K', gstin: '19AABCH8812K1Z4', licenceNumber: 'WB/CLRA/2025/04192', licenceExpiryDate: '2027-03-31', permittedWorkerCount: 60, serviceChargePercent: '9.5000', complianceScore: 96 },
+      { id: 1, code: 'CTR-001', name: 'Malwa Industrial Manpower Services', contactPerson: 'Rajesh Verma', phone: '+91 98260 44120', pan: 'AABCM8812K', gstin: '23AABCM8812K1Z4', licenceNumber: 'MP/CLRA/2025/04192', licenceExpiryDate: '2027-03-31', permittedWorkerCount: 60, serviceChargePercent: '9.5000', complianceScore: 96 },
     ],
     contractorWorkOrders: [
       { id: 1, contractorId: 1, workOrderNo: 'WO-2026-001', departmentId: 4, fromDate: '2026-04-01', toDate: '2027-03-31', approvedManpower: 35, dailyRate: '495.0000', status: 'ACTIVE' },
@@ -728,19 +739,19 @@ function createInitialLocalDb(): LocalDb {
       { id: 1, documentNo: 'PRD-2611-1011', employeeId: 6, activityId: 3, workDate: '2026-11-20', shiftId: 2, machineCode: 'HB-02', isTeamProduction: false, shareWeightPercent: '100.00', producedQty: '15.00', acceptedQty: '15.00', rejectedQty: '0.00', ratePerUnit: '42.0000', pieceWageAmount: '630.0000', minWageAdjustment: '0.0000', incentiveAmount: '36.0000', totalDayWage: '666.0000', verificationStatus: 'VERIFIED' },
     ],
     payPeriods: [
-      { id: 1, periodCode: '2026-11-MONTHLY', periodName: 'November 2026 (Mill Monthly Cycle)', payCycle: 'MONTHLY', periodStart: '2026-11-01', periodEnd: '2026-11-30', calendarDays: 30, status: 'OPEN', totalEmployees: 0, totalGrossEarnings: '0.0000', totalDeductions: '0.0000', totalNetPay: '0.0000', totalEmployerCost: '0.0000' },
+      { id: 1, periodCode: '2026-11-MONTHLY', periodName: 'November 2026 (Monthly Cycle)', payCycle: 'MONTHLY', periodStart: '2026-11-01', periodEnd: '2026-11-30', calendarDays: 30, status: 'OPEN', totalEmployees: 0, totalGrossEarnings: '0.0000', totalDeductions: '0.0000', totalNetPay: '0.0000', totalEmployerCost: '0.0000' },
     ],
     payrollResults: [],
     payrollJournals: [],
     loans: [
-      { id: 1, documentNo: 'LN-2610-3001', employeeId: 2, loanType: 'FESTIVAL_ADVANCE', principalAmount: '10000.0000', installmentCount: 5, monthlyEmi: '2000.0000', disbursedDate: '2026-10-10', totalRecovered: '2000.0000', balanceRemaining: '8000.0000', deductFromPayroll: true, status: 'ACTIVE', purpose: 'Durga Puja Advance' },
+      { id: 1, documentNo: 'LN-2610-3001', employeeId: 2, loanType: 'FESTIVAL_ADVANCE', principalAmount: '10000.0000', installmentCount: 5, monthlyEmi: '2000.0000', disbursedDate: '2026-10-10', totalRecovered: '2000.0000', balanceRemaining: '8000.0000', deductFromPayroll: true, status: 'ACTIVE', purpose: 'Diwali Festival Advance' },
     ],
     bonusGratuity: [],
     requisitions: [
       { id: 1, documentNo: 'REQ-2611-1001', departmentId: 3, designationId: 1, categoryId: 1, requiredCount: 3, filledCount: 0, requiredDate: '2026-12-15', budgetMonthly: '20000.0000', reason: 'Shift C loom shed expansion', status: 'OPEN' },
     ],
     candidates: [
-      { id: 1, requisitionId: 1, fullName: 'Tapas Pal', mobile: '+91 98306 44219', qualification: 'ITI Loom Trade', experienceYears: 4, skillSummary: 'Sacking Loom Weaving', proposedDailyOrMonthlyWage: '19500.0000', stage: 'SELECTED', convertedEmployeeId: null },
+      { id: 1, requisitionId: 1, fullName: 'Deepak Patel', mobile: '+91 98261 44219', qualification: 'ITI Textile Trade', experienceYears: 4, skillSummary: 'Linen Loom Weaving', proposedDailyOrMonthlyWage: '19500.0000', stage: 'SELECTED', convertedEmployeeId: null },
     ],
     onboardingTasks: [],
     canteen: [],
@@ -755,7 +766,7 @@ function createInitialLocalDb(): LocalDb {
     ],
     helpdesk: [],
     auditLogs: [
-      { id: 1, eventAt: new Date().toISOString(), actorName: 'Admin', actorRole: 'ADMIN', moduleCode: 'SYSTEM', tableName: 'workspace', recordId: '1', action: 'INIT', summary: 'Initialized SIDDHI HRMS workspace with Indian & West Bengal statutory payroll rules' },
+      { id: 1, eventAt: new Date().toISOString(), actorName: 'Admin', actorRole: 'ADMIN', moduleCode: 'SYSTEM', tableName: 'workspace', recordId: '1', action: 'INIT', summary: 'Initialized Yashoda Linen SIDDHI HRMS workspace with Indian & Madhya Pradesh statutory payroll rules' },
     ],
   };
 
@@ -1058,8 +1069,8 @@ export async function handleLocalApiRequest<T = any>(path: string, options: Requ
     const structMap = new Map(db.salaryStructures.map((st) => [st.employeeId, st]));
     const epfRule = db.statutoryRules.find((r) => r.schemeCode === 'EPF');
     const esiRule = db.statutoryRules.find((r) => r.schemeCode === 'ESIC');
-    const ptRule = db.statutoryRules.find((r) => r.schemeCode === 'WB_PT');
-    const lwfRule = db.statutoryRules.find((r) => r.schemeCode === 'WB_LWF');
+    const ptRule = db.statutoryRules.find((r) => r.schemeCode === 'MP_PT' || r.schemeCode === 'WB_PT');
+    const lwfRule = db.statutoryRules.find((r) => r.schemeCode === 'MP_LWF' || r.schemeCode === 'WB_LWF');
 
     const structures = db.employees.map((emp) => {
       const saved = structMap.get(emp.id);
@@ -1113,6 +1124,9 @@ export async function handleLocalApiRequest<T = any>(path: string, options: Requ
       };
     });
 
+    const curMonth = new Date().getMonth() + 1;
+    const isLwfMonth = curMonth === 6 || curMonth === 12;
+
     return {
       structures,
       statutoryConfig: {
@@ -1122,13 +1136,12 @@ export async function handleLocalApiRequest<T = any>(path: string, options: Requ
         esiCeiling: num(esiRule?.wageCeiling, 21000),
         esiEmpRatePercent: num(esiRule?.employeeRatePercent, 0.75),
         esiErRatePercent: num(esiRule?.employerRatePercent, 3.25),
-        lwfEmployee: lwfRule ? Math.round(num(lwfRule.employeeRatePercent)) : 3,
+        lwfEmployee: lwfRule && isLwfMonth ? Math.round(num(lwfRule.employeeRatePercent)) : 0,
         ptSlabs: ptRule?.slabConfigJson || [
-          { min: 0, max: 10000, tax: 0 },
-          { min: 10001, max: 15000, tax: 110 },
-          { min: 15001, max: 25000, tax: 130 },
-          { min: 25001, max: 40000, tax: 150 },
-          { min: 40001, max: null, tax: 200 },
+          { min: 0, max: 18750, tax: 0 },
+          { min: 18751, max: 25000, tax: 125 },
+          { min: 25001, max: 33333, tax: 166 },
+          { min: 33334, max: null, tax: 208 },
         ],
       },
     } as T;
@@ -1705,10 +1718,10 @@ export async function handleLocalApiRequest<T = any>(path: string, options: Requ
         }),
       } as T;
     }
-    if (reportType === 'wb-pt-register') {
+    if (reportType === 'mp-pt-register' || reportType === 'wb-pt-register') {
       return {
-        title: 'West Bengal Professional Tax & LWF Deduction Register',
-        columns: ['Emp Code', 'Employee Name', 'Department', 'Gross Wages (INR)', 'WB Prof Tax (INR)', 'WB LWF (INR)', 'TDS (INR)'],
+        title: 'Madhya Pradesh Professional Tax & LWF Deduction Register',
+        columns: ['Emp Code', 'Employee Name', 'Department', 'Gross Wages (INR)', 'MP Prof Tax (INR)', 'MP LWF (INR)', 'TDS (INR)'],
         rows: db.payrollResults.map((r) => {
           const e = eMap.get(r.employeeId);
           return [e?.employeeCode || '', e?.displayName || '', e ? dMap.get(e.departmentId) || '' : '', num(r.grossEarnings).toFixed(2), num(r.professionalTax).toFixed(2), num(r.lwfEmployee).toFixed(2), num(r.tdsTax).toFixed(2)];

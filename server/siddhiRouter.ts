@@ -2134,8 +2134,8 @@ function computeSalaryBreakupMetrics(
 ) {
   const epfRule = rules.find((r) => r.schemeCode === 'EPF');
   const esiRule = rules.find((r) => r.schemeCode === 'ESIC');
-  const ptRule = rules.find((r) => r.schemeCode === 'WB_PT');
-  const lwfRule = rules.find((r) => r.schemeCode === 'WB_LWF');
+  const ptRule = rules.find((r) => r.schemeCode === 'MP_PT' || r.schemeCode === 'WB_PT');
+  const lwfRule = rules.find((r) => r.schemeCode === 'MP_LWF' || r.schemeCode === 'WB_LWF');
 
   const epfCeiling = num(epfRule?.wageCeiling, 15000);
   const epfEmpRate = num(epfRule?.employeeRatePercent, 12) / 100;
@@ -2166,8 +2166,10 @@ function computeSalaryBreakupMetrics(
   const esiEmployee = esiEligible ? Math.ceil(monthlyGross * esiEmpRate) : 0;
   const esiEmployer = esiEligible ? Math.ceil(monthlyGross * esiErRate) : 0;
 
-  const professionalTax = emp.ptApplicable ? computeWestBengalPT(monthlyGross, ptRule) : 0;
-  const lwfEmployee = emp.lwfApplicable && lwfRule ? Math.round(num(lwfRule.employeeRatePercent)) : 0;
+  const professionalTax = emp.ptApplicable ? computeMadhyaPradeshPT(monthlyGross, ptRule) : 0;
+  const currentMonth = new Date().getMonth() + 1;
+  const isLwfMonth = currentMonth === 6 || currentMonth === 12;
+  const lwfEmployee = emp.lwfApplicable && lwfRule && isLwfMonth ? Math.round(num(lwfRule.employeeRatePercent)) : 0;
   const tdsEstimate = emp.tdsApplicable && monthlyGross > 60000 ? Math.round((monthlyGross - 60000) * 0.1) : 0;
 
   const totalDeductions = epfEmployee + esiEmployee + professionalTax + lwfEmployee + tdsEstimate;
@@ -2212,8 +2214,8 @@ siddhiRouter.get('/salary-structures', async (_req: AuthRequest, res: Response) 
 
     const epfRule = rules.find((r) => r.schemeCode === 'EPF');
     const esiRule = rules.find((r) => r.schemeCode === 'ESIC');
-    const ptRule = rules.find((r) => r.schemeCode === 'WB_PT');
-    const lwfRule = rules.find((r) => r.schemeCode === 'WB_LWF');
+    const ptRule = rules.find((r) => r.schemeCode === 'MP_PT' || r.schemeCode === 'WB_PT');
+    const lwfRule = rules.find((r) => r.schemeCode === 'MP_LWF' || r.schemeCode === 'WB_LWF');
 
     const structures = emps.map((emp) => {
       const saved = structMap.get(emp.id);
@@ -2278,6 +2280,9 @@ siddhiRouter.get('/salary-structures', async (_req: AuthRequest, res: Response) 
       };
     });
 
+    const curMonth = new Date().getMonth() + 1;
+    const isLwfMonth = curMonth === 6 || curMonth === 12;
+
     return res.json({
       structures,
       statutoryConfig: {
@@ -2287,15 +2292,14 @@ siddhiRouter.get('/salary-structures', async (_req: AuthRequest, res: Response) 
         esiCeiling: num(esiRule?.wageCeiling, 21000),
         esiEmpRatePercent: num(esiRule?.employeeRatePercent, 0.75),
         esiErRatePercent: num(esiRule?.employerRatePercent, 3.25),
-        lwfEmployee: lwfRule ? Math.round(num(lwfRule.employeeRatePercent)) : 3,
+        lwfEmployee: lwfRule && isLwfMonth ? Math.round(num(lwfRule.employeeRatePercent)) : 0,
         ptSlabs: Array.isArray(ptRule?.slabConfigJson)
           ? ptRule!.slabConfigJson
           : [
-              { min: 0, max: 10000, tax: 0 },
-              { min: 10001, max: 15000, tax: 110 },
-              { min: 15001, max: 25000, tax: 130 },
-              { min: 25001, max: 40000, tax: 150 },
-              { min: 40001, max: null, tax: 200 },
+              { min: 0, max: 18750, tax: 0 },
+              { min: 18751, max: 25000, tax: 125 },
+              { min: 25001, max: 33333, tax: 166 },
+              { min: 33334, max: null, tax: 208 },
             ],
       },
     });
@@ -2595,19 +2599,29 @@ siddhiRouter.post('/payroll/periods', async (req: AuthRequest, res: Response) =>
   }
 });
 
-function computeWestBengalPT(grossMonthly: number, ptRule?: typeof s.statutoryRules.$inferSelect): number {
+function computeMadhyaPradeshPT(
+  grossMonthly: number,
+  ptRule?: typeof s.statutoryRules.$inferSelect,
+  periodMonth?: number
+): number {
   const slabs = Array.isArray(ptRule?.slabConfigJson)
-    ? (ptRule!.slabConfigJson as Array<{ min: number; max: number | null; tax: number }>)
+    ? (ptRule!.slabConfigJson as Array<{ min?: number; max?: number | null; from?: number; to?: number | null; tax: number }>)
     : [
-        { min: 0, max: 10000, tax: 0 },
-        { min: 10001, max: 15000, tax: 110 },
-        { min: 15001, max: 25000, tax: 130 },
-        { min: 25001, max: 40000, tax: 150 },
-        { min: 40001, max: null, tax: 200 },
+        { min: 0, max: 18750, tax: 0 },
+        { min: 18751, max: 25000, tax: 125 },
+        { min: 25001, max: 33333, tax: 166 },
+        { min: 33334, max: null, tax: 208 },
       ];
   for (const sl of slabs) {
-    if (grossMonthly >= sl.min && (sl.max === null || grossMonthly <= sl.max)) {
-      return Number(sl.tax) || 0;
+    const low = sl.min ?? sl.from ?? 0;
+    const high = sl.max !== undefined ? sl.max : (sl.to ?? null);
+    if (grossMonthly >= low && (high === null || grossMonthly <= high)) {
+      let tax = Number(sl.tax) || 0;
+      if (periodMonth === 3) {
+        if (tax === 166) tax = 174;
+        if (tax === 208) tax = 212;
+      }
+      return tax;
     }
   }
   return 0;
@@ -2636,8 +2650,10 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
 
     const epfRule = rules.find((r) => r.schemeCode === 'EPF');
     const esiRule = rules.find((r) => r.schemeCode === 'ESIC');
-    const ptRule = rules.find((r) => r.schemeCode === 'WB_PT');
-    const lwfRule = rules.find((r) => r.schemeCode === 'WB_LWF');
+    const ptRule = rules.find((r) => r.schemeCode === 'MP_PT' || r.schemeCode === 'WB_PT');
+    const lwfRule = rules.find((r) => r.schemeCode === 'MP_LWF' || r.schemeCode === 'WB_LWF');
+    const periodMonth = Number(String(period.periodStart || '').slice(5, 7)) || 0;
+    const isLwfMonth = periodMonth === 6 || periodMonth === 12;
 
     const epfCeiling = num(epfRule?.wageCeiling, 15000);
     const epfEmpRate = num(epfRule?.employeeRatePercent, 12) / 100;
@@ -2759,8 +2775,8 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
       const esiEmployee = esiEligible ? Math.ceil(grossEarnings * esiEmpRate) : 0;
       const esiEmployer = esiEligible ? Math.ceil(grossEarnings * esiErRate) : 0;
 
-      const professionalTax = emp.ptApplicable ? computeWestBengalPT(grossEarnings, ptRule) : 0;
-      const lwfEmployee = emp.lwfApplicable && lwfRule ? Math.round(num(lwfRule.employeeRatePercent)) : 0;
+      const professionalTax = emp.ptApplicable ? computeMadhyaPradeshPT(grossEarnings, ptRule, periodMonth) : 0;
+      const lwfEmployee = emp.lwfApplicable && lwfRule && isLwfMonth ? Math.round(num(lwfRule.employeeRatePercent)) : 0;
       const tdsTax = emp.tdsApplicable && grossEarnings > 60000 ? Math.round((grossEarnings - 60000) * 0.1) : 0;
 
       const loanRecovery = empLoans.reduce((acc, l) => acc + Math.min(num(l.monthlyEmi), num(l.balanceRemaining)), 0);
@@ -2784,7 +2800,8 @@ siddhiRouter.post('/payroll/run/:periodId', async (req: AuthRequest, res: Respon
         pfOnFullBasic: Boolean(empStruct?.pfOnFullBasic),
         epfRates: { employee: `${(epfEmpRate * 100).toFixed(2)}%`, employer: `${(epfErRate * 100).toFixed(2)}%`, ceiling: epfCeiling },
         esiEligible,
-        wbPtApplied: professionalTax,
+        mpPtApplied: professionalTax,
+        mpLwfApplied: lwfEmployee,
         employerShareExcludedFromNetPay: { epfEmployer, esiEmployer },
       };
 
@@ -3400,10 +3417,10 @@ siddhiRouter.get('/reports/:reportType', async (req: AuthRequest, res: Response)
       });
     }
 
-    if (reportType === 'wb-pt-register') {
+    if (reportType === 'mp-pt-register' || reportType === 'wb-pt-register') {
       return res.json({
-        title: 'West Bengal Professional Tax & LWF Deduction Register',
-        columns: ['Emp Code', 'Employee Name', 'Department', 'Gross Wages (INR)', 'WB Prof Tax (INR)', 'WB LWF (INR)', 'TDS (INR)'],
+        title: 'Madhya Pradesh Professional Tax & LWF Deduction Register',
+        columns: ['Emp Code', 'Employee Name', 'Department', 'Gross Wages (INR)', 'MP Prof Tax (INR)', 'MP LWF (INR)', 'TDS (INR)'],
         rows: payroll.map((r) => {
           const e = eMap.get(r.employeeId);
           return [e?.employeeCode || '', e?.displayName || '', e ? dMap.get(e.departmentId) || '' : '', Number(r.grossEarnings).toFixed(2), Number(r.professionalTax).toFixed(2), Number(r.lwfEmployee).toFixed(2), Number(r.tdsTax).toFixed(2)];

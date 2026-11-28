@@ -70,7 +70,7 @@ function parseNum(v: string): number {
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
-function calcWbPt(
+function calcMpPt(
   gross: number,
   slabs: Array<{ min?: number; max?: number | null; from?: number; to?: number | null; tax: number }>
 ): number {
@@ -150,7 +150,7 @@ export const SalaryBreakupEditor: React.FC<SalaryBreakupEditorProps> = ({
     const esiEmployee = esiEligible ? Math.ceil(monthlyGross * (statutoryConfig.esiEmpRatePercent / 100)) : 0;
     const esiEmployer = esiEligible ? Math.ceil(monthlyGross * (statutoryConfig.esiErRatePercent / 100)) : 0;
 
-    const professionalTax = ptApplicable ? calcWbPt(monthlyGross, statutoryConfig.ptSlabs) : 0;
+    const professionalTax = ptApplicable ? calcMpPt(monthlyGross, statutoryConfig.ptSlabs) : 0;
     const lwfEmployee = lwfApplicable ? statutoryConfig.lwfEmployee : 0;
     const tdsEstimate = tdsApplicable && monthlyGross > 60000 ? Math.round((monthlyGross - 60000) * 0.1) : 0;
 
@@ -397,8 +397,8 @@ export const SalaryBreakupEditor: React.FC<SalaryBreakupEditorProps> = ({
                 { label: `EPF (${statutoryConfig.epfEmpRatePercent}%)`, checked: pfApplicable, set: setPfApplicable },
                 { label: 'PF on Full Basic+DA', checked: pfOnFullBasic, set: setPfOnFullBasic },
                 { label: `ESIC (≤ ${formatINR(statutoryConfig.esiCeiling)})`, checked: esiApplicable, set: setEsiApplicable },
-                { label: 'WB Professional Tax', checked: ptApplicable, set: setPtApplicable },
-                { label: 'WB LWF', checked: lwfApplicable, set: setLwfApplicable },
+                { label: 'MP Professional Tax', checked: ptApplicable, set: setPtApplicable },
+                { label: 'MP LWF (Jun & Dec)', checked: lwfApplicable, set: setLwfApplicable },
                 { label: 'Income Tax (TDS)', checked: tdsApplicable, set: setTdsApplicable },
               ].map((toggle) => (
                 <label
@@ -451,11 +451,11 @@ export const SalaryBreakupEditor: React.FC<SalaryBreakupEditorProps> = ({
                 <span className="text-rose-700 dark:text-rose-400">-{formatINR(live.esiEmployee)}</span>
               </div>
               <div className="flex justify-between font-mono tabular-nums">
-                <span className="text-slate-600 dark:text-slate-400">West Bengal Professional Tax</span>
+                <span className="text-slate-600 dark:text-slate-400">Madhya Pradesh Professional Tax</span>
                 <span className="text-rose-700 dark:text-rose-400">-{formatINR(live.professionalTax)}</span>
               </div>
               <div className="flex justify-between font-mono tabular-nums">
-                <span className="text-slate-600 dark:text-slate-400">WB LWF &amp; Est. TDS</span>
+                <span className="text-slate-600 dark:text-slate-400">MP LWF &amp; Est. TDS</span>
                 <span className="text-rose-700 dark:text-rose-400">-{formatINR(live.lwfEmployee + live.tdsEstimate)}</span>
               </div>
               <div className="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-800 font-mono tabular-nums font-semibold">

@@ -147,8 +147,8 @@ async function runSeedIfEmpty(): Promise<void> {
         phone: '+91 98301 44120',
         address: 'G.T. Road, Bally, Howrah, West Bengal 711201',
         pan: 'AABCH8812K',
-        gstin: '19AABCH8812K1Z4',
-        licenceNumber: 'WB/CLRA/2025/04192',
+        gstin: '23AABCM8812K1Z4',
+        licenceNumber: 'MP/CLRA/2025/04192',
         licenceExpiryDate: '2027-03-31',
         permittedWorkerCount: 60,
         serviceChargePercent: '9.5000',
@@ -156,13 +156,13 @@ async function runSeedIfEmpty(): Promise<void> {
       },
       {
         code: 'CTR-002',
-        name: 'Hooghly Baling & Material Handling Co.',
-        contactPerson: 'Pradip Mondal',
-        phone: '+91 98312 77019',
-        address: 'Belur Station Road, Howrah, West Bengal 711202',
-        pan: 'AACFH3390D',
-        gstin: '19AACFH3390D1Z8',
-        licenceNumber: 'WB/CLRA/2025/05881',
+        name: 'Pithampur Baling & Material Handling Co.',
+        contactPerson: 'Pradip Sharma',
+        phone: '+91 98262 77019',
+        address: 'Sector 3 Industrial Area, Pithampur, Madhya Pradesh 454775',
+        pan: 'AACFP3390D',
+        gstin: '23AACFP3390D1Z8',
+        licenceNumber: 'MP/CLRA/2025/05881',
         licenceExpiryDate: '2026-12-31',
         permittedWorkerCount: 40,
         serviceChargePercent: '10.0000',
@@ -200,13 +200,13 @@ async function runSeedIfEmpty(): Promise<void> {
       .onConflictDoNothing();
   }
 
-  // 10. Statutory Rules (Configurable Indian & West Bengal rules)
+  // 10. Statutory Rules (Configurable Indian & Madhya Pradesh rules)
   await db
     .insert(s.statutoryRules)
     .values([
       {
         schemeCode: 'EPF',
-        schemeName: 'Employees Provident Fund (EPFO / Exempted Mill Trust)',
+        schemeName: 'Employees Provident Fund (EPFO)',
         stateOrAuthority: 'EPFO Central',
         effectiveFrom: '2026-04-01',
         wageCeiling: '15000.0000',
@@ -227,43 +227,42 @@ async function runSeedIfEmpty(): Promise<void> {
         isVerified: true,
       },
       {
-        schemeCode: 'WB_PT',
-        schemeName: 'West Bengal Professional Tax',
-        stateOrAuthority: 'Govt. of West Bengal',
+        schemeCode: 'MP_PT',
+        schemeName: 'Madhya Pradesh Professional Tax',
+        stateOrAuthority: 'Commercial Tax Dept., Govt. of Madhya Pradesh',
         effectiveFrom: '2026-04-01',
-        wageCeiling: '40000.0000',
+        wageCeiling: '33334.0000',
         employeeRatePercent: '0.0000',
         employerRatePercent: '0.0000',
         slabConfigJson: [
-          { from: 0, to: 10000, tax: 0 },
-          { from: 10001, to: 15000, tax: 110 },
-          { from: 15001, to: 25000, tax: 130 },
-          { from: 25001, to: 40000, tax: 150 },
-          { from: 40001, to: 9999999, tax: 200 },
+          { min: 0, max: 18750, tax: 0 },
+          { min: 18751, max: 25000, tax: 125 },
+          { min: 25001, max: 33333, tax: 166 },
+          { min: 33334, max: null, tax: 208 },
         ],
-        legalReference: 'West Bengal State Tax on Professions Act 1979',
+        legalReference: 'MP Vritti Kar Adhiniyam, 1995 (Max ₹2,500/year)',
         isVerified: true,
       },
       {
-        schemeCode: 'WB_LWF',
-        schemeName: 'West Bengal Labour Welfare Fund',
-        stateOrAuthority: 'WB Labour Welfare Board',
+        schemeCode: 'MP_LWF',
+        schemeName: 'Madhya Pradesh Labour Welfare Fund (Jun & Dec)',
+        stateOrAuthority: 'MP Labour Welfare Board, Bhopal',
         effectiveFrom: '2026-04-01',
         wageCeiling: '0.0000',
-        employeeRatePercent: '3.0000',
-        employerRatePercent: '15.0000',
-        legalReference: 'WB LWF Act (Half-yearly ₹3 Employee / ₹15 Employer configurable)',
+        employeeRatePercent: '10.0000',
+        employerRatePercent: '30.0000',
+        legalReference: 'MP Shram Kalyan Nidhi Adhiniyam, 1982 (Half-yearly ₹10 Emp / ₹30 Er)',
         isVerified: true,
       },
       {
-        schemeCode: 'MIN_WAGE_WB',
-        schemeName: 'West Bengal Jute Mill Minimum Wage Floor',
-        stateOrAuthority: 'WB Labour Commissionerate',
-        effectiveFrom: '2026-07-01',
+        schemeCode: 'MIN_WAGE_MP',
+        schemeName: 'Madhya Pradesh Textile Mill Minimum Wage Floor',
+        stateOrAuthority: 'Labour Dept., Govt. of Madhya Pradesh',
+        effectiveFrom: '2026-04-01',
         wageCeiling: '485.0000',
         employeeRatePercent: '0.0000',
         employerRatePercent: '0.0000',
-        legalReference: 'WB Minimum Wages Notification – Jute Textile Industry',
+        legalReference: 'MP Minimum Wages Notification – Textile & Spinning Industry',
         isVerified: true,
       },
     ])
@@ -287,12 +286,12 @@ async function runSeedIfEmpty(): Promise<void> {
     .insert(s.holidays)
     .values([
       { holidayDate: '2026-01-26', name: 'Republic Day', holidayType: 'NATIONAL', isPaid: true, financialYear: '2025-26' },
-      { holidayDate: '2026-05-01', name: 'May Day / Labour Day', holidayType: 'NATIONAL', isPaid: true, financialYear: '2026-27' },
+      { holidayDate: '2026-03-04', name: 'Holi', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2025-26' },
       { holidayDate: '2026-08-15', name: 'Independence Day', holidayType: 'NATIONAL', isPaid: true, financialYear: '2026-27' },
       { holidayDate: '2026-10-02', name: 'Gandhi Jayanti', holidayType: 'NATIONAL', isPaid: true, financialYear: '2026-27' },
-      { holidayDate: '2026-10-19', name: 'Durga Puja – Maha Ashtami', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2026-27' },
-      { holidayDate: '2026-10-20', name: 'Durga Puja – Maha Navami', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2026-27' },
-      { holidayDate: '2026-11-08', name: 'Kali Puja / Diwali', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2026-27' },
+      { holidayDate: '2026-10-20', name: 'Dussehra (Vijayadashami)', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2026-27' },
+      { holidayDate: '2026-11-01', name: 'Madhya Pradesh Foundation Day', holidayType: 'STATE', isPaid: true, financialYear: '2026-27' },
+      { holidayDate: '2026-11-08', name: 'Diwali (Deepavali)', holidayType: 'FESTIVAL', isPaid: true, financialYear: '2026-27' },
     ])
     .onConflictDoNothing();
 

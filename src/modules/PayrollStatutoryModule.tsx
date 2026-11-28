@@ -185,7 +185,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
           { id: 'runs', label: `Payroll Engine (${data?.periods?.length || 0})`, icon: IndianRupee },
           { id: 'slips', label: `Salary Slips & Bank RTGS/NEFT (${data?.results?.length || 0})`, icon: FileText },
           { id: 'loans', label: `Loans & Advances (${data?.loans?.length || 0})`, icon: Wallet },
-          { id: 'statutory', label: `EPF / ESIC / WB PT Rules (${data?.statutoryRules?.length || 0})`, icon: Scale },
+          { id: 'statutory', label: `EPF / ESIC / MP PT Rules (${data?.statutoryRules?.length || 0})`, icon: Scale },
           { id: 'bonus', label: `Bonus & Gratuity (${data?.bonusGratuity?.length || 0})`, icon: Award },
           { id: 'journals', label: `Accounts Journals (${data?.journals?.length || 0})`, icon: Landmark },
         ].map((item) => {
@@ -431,7 +431,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
                     <th className="px-4 py-3 font-medium text-right">Days</th>
                     <th className="px-4 py-3 font-medium text-right">Gross</th>
                     <th className="px-4 py-3 font-medium text-right">EPF / ESI</th>
-                    <th className="px-4 py-3 font-medium text-right">WB PT / Loan</th>
+                    <th className="px-4 py-3 font-medium text-right">MP PT / Loan</th>
                     <th className="px-4 py-3 font-medium text-right">Net Pay</th>
                     <th className="px-4 py-3 font-medium text-right">Employer PF+ESI</th>
                     <th className="px-4 py-3 font-medium text-right">Payslip</th>
@@ -522,7 +522,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
             </select>
             <select value={loanForm.loanType} onChange={(e) => setLoanForm({ ...loanForm, loanType: e.target.value })} className="px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
               <option value="SALARY_ADVANCE">Salary Advance</option>
-              <option value="FESTIVAL_ADVANCE">Puja / Festival Advance</option>
+              <option value="FESTIVAL_ADVANCE">Festival Advance</option>
               <option value="PERSONAL_LOAN">Personal Loan</option>
               <option value="EMERGENCY_LOAN">Medical Emergency Loan</option>
             </select>
@@ -567,9 +567,9 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
       {tab === 'statutory' && (
         <div className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
           <div>
-            <h3 className="text-sm font-semibold">Configurable Effective-Dated Indian &amp; West Bengal Statutory Rules</h3>
+            <h3 className="text-sm font-semibold">Configurable Effective-Dated Indian &amp; Madhya Pradesh Statutory Rules</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Rates, ceilings, and WB PT slabs are stored in PostgreSQL and read dynamically during payroll calculation.
+              Rates, ceilings, and Madhya Pradesh Professional Tax (Vritti Kar) slabs are stored dynamically and applied during payroll calculation.
             </p>
           </div>
           <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -589,7 +589,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
             </select>
             <select value={bonusForm.benefitType} onChange={(e) => setBonusForm({ ...bonusForm, benefitType: e.target.value })} className="px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
               <option value="STATUTORY_BONUS">Statutory Bonus (8.33%-20%)</option>
-              <option value="PUJA_EXGRATIA">Durga Puja Ex-Gratia</option>
+              <option value="PUJA_EXGRATIA">Diwali / Festival Ex-Gratia</option>
               <option value="GRATUITY">Gratuity (15/26 x Years)</option>
             </select>
             <input type="number" placeholder="Wage Base (INR)" value={bonusForm.eligibleWageBase} onChange={(e) => setBonusForm({ ...bonusForm, eligibleWageBase: e.target.value })} className="px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />

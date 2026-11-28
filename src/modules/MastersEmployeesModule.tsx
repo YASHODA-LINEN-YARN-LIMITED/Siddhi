@@ -613,7 +613,7 @@ export const MastersEmployeesModule: React.FC<MastersEmployeesModuleProps> = ({ 
 
           {/* Holidays */}
           <div className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
-            <h3 className="text-sm font-semibold">Paid Mill Holidays Calendar (West Bengal)</h3>
+            <h3 className="text-sm font-semibold">Paid Holidays Calendar (Madhya Pradesh)</h3>
             <form onSubmit={handleCreateHoliday} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
               <input required type="date" value={holidayForm.holidayDate} onChange={(e) => setHolidayForm({ ...holidayForm, holidayDate: e.target.value })} className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
               <input required placeholder="Holiday Name" value={holidayForm.name} onChange={(e) => setHolidayForm({ ...holidayForm, name: e.target.value })} className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 sm:col-span-2" />

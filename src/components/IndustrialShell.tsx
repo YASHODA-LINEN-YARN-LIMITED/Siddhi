@@ -271,9 +271,9 @@ export const IndustrialShell: React.FC<IndustrialShellProps> = ({
               ))}
             </select>
 
-            {/* Language Switcher: English / Bengali / Hindi */}
+            {/* Language Switcher: English / Hindi (Madhya Pradesh) */}
             <div className="inline-flex rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-0.5 text-[11px] font-medium">
-              {(['en', 'bn', 'hi'] as LangCode[]).map((code) => (
+              {(['en', 'hi'] as LangCode[]).map((code) => (
                 <button
                   key={code}
                   type="button"
@@ -284,7 +284,7 @@ export const IndustrialShell: React.FC<IndustrialShellProps> = ({
                       : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  {code === 'en' ? 'EN' : code === 'bn' ? 'বাং' : 'हिं'}
+                  {code === 'en' ? 'EN' : 'हिं'}
                 </button>
               ))}
             </div>

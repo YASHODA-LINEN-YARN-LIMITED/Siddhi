@@ -89,13 +89,13 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     const esiEligible = simEsiEnabled && gross <= 21000;
     const esiEmp = esiEligible ? Math.ceil(gross * 0.0075) : 0;
     const esiEr = esiEligible ? Math.ceil(gross * 0.0325) : 0;
-    const wbPt = gross <= 10000 ? 0 : gross <= 15000 ? 110 : gross <= 25000 ? 130 : gross <= 40000 ? 150 : 200;
-    const lwf = 3;
-    const totalDed = epfEmp + esiEmp + wbPt + lwf;
+    const mpPt = gross <= 18750 ? 0 : gross <= 25000 ? 125 : gross <= 33333 ? 166 : 208;
+    const lwf = 0;
+    const totalDed = epfEmp + esiEmp + mpPt + lwf;
     const netPay = Math.max(0, gross - totalDed);
     const employerCtc = gross + epfEr + esiEr;
 
-    return { baseWages, floorTopUp, incentive, otWages, gross, epfEmp, epfEr, esiEmp, esiEr, wbPt, lwf, totalDed, netPay, employerCtc };
+    return { baseWages, floorTopUp, incentive, otWages, gross, epfEmp, epfEr, esiEmp, esiEr, mpPt, lwf, totalDed, netPay, employerCtc };
   })();
 
   if (loading && !data) {
@@ -130,7 +130,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         <div>
           <h2 className="text-xl font-bold tracking-tight">Plant Operations &amp; Workforce Control</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Attendance Date {s.attendanceDate} · Currency INR (₹) · Timezone Asia/Kolkata
+            Attendance Date {s.attendanceDate} · Currency INR (₹) · Madhya Pradesh (IST)
           </p>
         </div>
 
@@ -379,7 +379,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             <div>
               <h3 className="text-sm font-semibold">{t(lang, 'simulateWages')}</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Interactive live preview of Piece-Rate floor top-up, Factories Act 2x OT, EPF, ESIC, and West Bengal PT
+                Interactive live preview of Piece-Rate floor top-up, Factories Act 2x OT, EPF, ESIC, and Madhya Pradesh PT
               </p>
             </div>
           </div>
@@ -514,7 +514,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
               <span className="font-mono tabular-nums font-medium">{formatINRDecimal(simCalc.baseWages)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500 dark:text-slate-400">WB Min-Wage Floor Top-Up</span>
+              <span className="text-slate-500 dark:text-slate-400">MP Min-Wage Floor Top-Up</span>
               <span className="font-mono tabular-nums font-medium text-teal-700 dark:text-teal-400">
                 +{formatINRDecimal(simCalc.floorTopUp)}
               </span>
@@ -530,7 +530,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
               <span className="font-mono tabular-nums">{formatINRDecimal(simCalc.gross)}</span>
             </div>
             <div className="flex justify-between text-rose-700 dark:text-rose-400">
-              <span>Employee EPF + ESIC + WB PT + LWF</span>
+              <span>Employee EPF + ESIC + MP PT</span>
               <span className="font-mono tabular-nums">-{formatINRDecimal(simCalc.totalDed)}</span>
             </div>
             <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-sm font-bold">
