@@ -1,4 +1,7 @@
+import { handleLocalApiRequest } from './localSiddhiEngine';
+
 let memorySessionToken: string | null = null;
+let staticLocalMode = false;
 
 export function setMemorySessionToken(token: string | null) {
   memorySessionToken = token;
@@ -8,10 +11,23 @@ export function getMemorySessionToken(): string | null {
   return memorySessionToken;
 }
 
+export function setStaticLocalMode(enabled: boolean) {
+  staticLocalMode = enabled;
+}
+
+export function isStaticLocalMode(): boolean {
+  return staticLocalMode;
+}
+
 export async function apiFetch<T = any>(path: string, options: RequestInit = {}): Promise<T> {
   if (!memorySessionToken) {
     throw new Error('Please sign in to continue.');
   }
+
+  if (staticLocalMode) {
+    return handleLocalApiRequest<T>(path, options);
+  }
+
   const headers: Record<string, string> = {
     Authorization: `Bearer ${memorySessionToken}`,
     ...(options.headers as Record<string, string> | undefined),
@@ -24,6 +40,12 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     ...options,
     headers,
   });
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    staticLocalMode = true;
+    return handleLocalApiRequest<T>(path, options);
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

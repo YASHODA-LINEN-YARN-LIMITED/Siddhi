@@ -34,6 +34,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
   const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSlip, setSelectedSlip] = useState<any>(null);
+  const [jumpSlipId, setJumpSlipId] = useState<string>('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [periodForm, setPeriodForm] = useState({ periodCode: '2026-12-MONTHLY', periodName: 'December 2026', payCycle: 'MONTHLY', periodStart: '2026-12-01', periodEnd: '2026-12-31', calendarDays: '31' });
@@ -211,6 +212,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
           periods={data?.periods || []}
           results={data?.results || []}
           globalQuery={globalQuery}
+          initialResultId={jumpSlipId}
         />
       )}
 
@@ -432,6 +434,7 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
                     <th className="px-4 py-3 font-medium text-right">WB PT / Loan</th>
                     <th className="px-4 py-3 font-medium text-right">Net Pay</th>
                     <th className="px-4 py-3 font-medium text-right">Employer PF+ESI</th>
+                    <th className="px-4 py-3 font-medium text-right">Payslip</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -460,6 +463,20 @@ export const PayrollStatutoryModule: React.FC<PayrollStatutoryModuleProps> = ({ 
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-500">
                           {formatINR(Number(r.epfEmployer) + Number(r.esiEmployer))}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              setJumpSlipId(String(r.id));
+                              setTab('slips');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#C82333] hover:bg-[#A31927] text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            <FileText className="w-3 h-3" />
+                            View / Print Slip
+                          </button>
                         </td>
                       </tr>
                     ))}

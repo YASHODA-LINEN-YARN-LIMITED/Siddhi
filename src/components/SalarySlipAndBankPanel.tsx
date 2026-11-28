@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Printer, Download, FileText, Building2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { exportRowsToCsv, formatINRDecimal, formatINR } from '../services/siddhiApi';
 
@@ -6,6 +6,7 @@ interface SalarySlipAndBankPanelProps {
   periods: any[];
   results: any[];
   globalQuery: string;
+  initialResultId?: string;
 }
 
 function numberToIndianWords(amount: number): string {
@@ -52,12 +53,23 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
   periods,
   results,
   globalQuery,
+  initialResultId,
 }) => {
   const [subMode, setSubMode] = useState<'payslip' | 'rtgs'>('payslip');
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>(
     periods[0]?.id ? String(periods[0].id) : ''
   );
-  const [selectedResultId, setSelectedResultId] = useState<string>('');
+  const [selectedResultId, setSelectedResultId] = useState<string>(initialResultId || '');
+
+  useEffect(() => {
+    if (!initialResultId) return;
+    setSelectedResultId(initialResultId);
+    setSubMode('payslip');
+    const matched = results.find((r) => String(r.id) === initialResultId);
+    if (matched?.payPeriodId) {
+      setSelectedPeriodId(String(matched.payPeriodId));
+    }
+  }, [initialResultId, results]);
 
   // Company debit account details for Bank RTGS / NEFT Bulk File & Covering Letter
   const [companyName, setCompanyName] = useState('SIDDHI INDUSTRIAL MILL UNIT');

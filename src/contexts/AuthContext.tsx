@@ -1,6 +1,16 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { LangCode } from '../i18n/translations';
-import { setMemorySessionToken, getMemorySessionToken } from '../services/siddhiApi';
+import {
+  setMemorySessionToken,
+  getMemorySessionToken,
+  setStaticLocalMode,
+  isStaticLocalMode,
+} from '../services/siddhiApi';
+import {
+  localAuthLogin,
+  localAuthSetup,
+  localUpdatePreferences,
+} from '../services/localSiddhiEngine';
 
 export interface DbUserProfile {
   id: number;
@@ -38,12 +48,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (async () => {
       try {
         const res = await fetch('/api/auth/status');
-        if (res.ok) {
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
           const data = await res.json();
+          setStaticLocalMode(false);
           if (active) setNeedsSetup(!data.configured);
+        } else {
+          // Static host (e.g. GitHub Pages) — automatically activate local browser engine
+          setStaticLocalMode(true);
+          if (active) setNeedsSetup(false);
         }
-      } catch (err) {
-        console.error('Auth status check failed:', err);
+      } catch {
+        setStaticLocalMode(true);
+        if (active) setNeedsSetup(false);
       } finally {
         if (active) setLoading(false);
       }
@@ -66,37 +83,75 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInWithPassword = useCallback(
     async (username: string, password: string) => {
       setAuthError(null);
-      const res = await fetch('/api/auth/login', {
+
+      if (isStaticLocalMode()) {
+        try {
+          const data = await localAuthLogin(username, password);
+          applySignedInUser(data.token, data.user);
+          return;
+        } catch (err: any) {
+          const msg = err?.message || 'Invalid username or password.';
+          setAuthError(msg);
+          throw err;
+        }
+      }
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          // Automatically fall back to static browser engine (GitHub Pages)
+          setStaticLocalMode(true);
+          const localData = await localAuthLogin(username, password);
+          applySignedInUser(localData.token, localData.user);
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = data.error || 'Invalid username or password.';
+          setAuthError(msg);
+          throw new Error(msg);
+        }
+        applySignedInUser(data.token, data.user);
+      } catch (err: any) {
+        if (err instanceof TypeError) {
+          // Network unreachable — fall back to static browser engine
+          setStaticLocalMode(true);
+          const localData = await localAuthLogin(username, password);
+          applySignedInUser(localData.token, localData.user);
+          return;
+        }
+        if (!authError) setAuthError(err?.message || 'Sign in failed.');
+        throw err;
+      }
+    },
+    [applySignedInUser, authError]
+  );
+
+  const setupAdminAccount = useCallback(
+    async (username: string, password: string) => {
+      setAuthError(null);
+      if (isStaticLocalMode()) {
+        const localData = await localAuthSetup(username, password);
+        applySignedInUser(localData.token, localData.user);
+        return;
+      }
+      const res = await fetch('/api/auth/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       });
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
-        const msg =
-          'Backend API server is not running on this static host (e.g. GitHub Pages). Please open the full-stack Node.js + PostgreSQL deployment URL.';
-        setAuthError(msg);
-        throw new Error(msg);
+        setStaticLocalMode(true);
+        const localData = await localAuthSetup(username, password);
+        applySignedInUser(localData.token, localData.user);
+        return;
       }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const msg = data.error || 'Invalid username or password.';
-        setAuthError(msg);
-        throw new Error(msg);
-      }
-      applySignedInUser(data.token, data.user);
-    },
-    [applySignedInUser]
-  );
-
-  const setupAdminAccount = useCallback(
-    async (username: string, password: string) => {
-      setAuthError(null);
-      const res = await fetch('/api/auth/setup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || 'Could not initialize admin account.';
@@ -118,6 +173,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (updates.preferredLang) setLang(updates.preferredLang);
     const token = getMemorySessionToken();
     if (!token) return;
+    if (isStaticLocalMode()) {
+      const data = await localUpdatePreferences(updates);
+      if (data.user) setProfile(data.user);
+      return;
+    }
     try {
       const res = await fetch('/api/auth/preferences', {
         method: 'PUT',

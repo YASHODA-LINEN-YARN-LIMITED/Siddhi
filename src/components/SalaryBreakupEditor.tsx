@@ -10,7 +10,7 @@ export interface StatutoryConfig {
   esiEmpRatePercent: number;
   esiErRatePercent: number;
   lwfEmployee: number;
-  ptSlabs: Array<{ min: number; max: number | null; tax: number }>;
+  ptSlabs: Array<{ min?: number; max?: number | null; from?: number; to?: number | null; tax: number }>;
 }
 
 export interface SalaryStructureRow {
@@ -70,9 +70,14 @@ function parseNum(v: string): number {
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
-function calcWbPt(gross: number, slabs: Array<{ min: number; max: number | null; tax: number }>): number {
+function calcWbPt(
+  gross: number,
+  slabs: Array<{ min?: number; max?: number | null; from?: number; to?: number | null; tax: number }>
+): number {
   for (const sl of slabs) {
-    if (gross >= sl.min && (sl.max === null || gross <= sl.max)) {
+    const low = sl.min ?? sl.from ?? 0;
+    const high = sl.max !== undefined ? sl.max : (sl.to ?? null);
+    if (gross >= low && (high === null || gross <= high)) {
       return Number(sl.tax) || 0;
     }
   }
