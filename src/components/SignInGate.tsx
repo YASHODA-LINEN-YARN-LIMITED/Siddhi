@@ -41,8 +41,8 @@ export const SignInGate: React.FC = () => {
             <Factory className="w-5 h-5 text-white" />
           </div>
           <div>
-            <div className="text-xl font-bold tracking-tight">SIDDHI HRMS</div>
-            <div className="text-xs text-rose-100/85">Enterprise Workforce &amp; Payroll</div>
+            <div className="text-xl font-bold tracking-tight">Yashoda Linen</div>
+            <div className="text-xs text-rose-100/85">SIDDHI HRMS · Workforce &amp; Payroll</div>
           </div>
         </div>
 
@@ -59,7 +59,7 @@ export const SignInGate: React.FC = () => {
         <div className="flex-1 flex items-center justify-center p-8 lg:p-16">
           <div className="w-full max-w-sm bg-white dark:bg-[#170E15] border border-[#EAE0E5] dark:border-[#2E1D2A] rounded-xl p-7 shadow-xs">
             <div className="text-xs font-semibold uppercase tracking-wider text-[#C82333] dark:text-[#F45B4B]">
-              {needsSetup ? 'First-Run Setup' : 'Plant Administrator Portal'}
+              {needsSetup ? 'First-Run Setup' : 'Yashoda Linen · Administrator Portal'}
             </div>
             <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-[#1B0B15] dark:text-[#FAF5F7]">
               {needsSetup ? 'Create Admin Password' : 'Sign in to SIDDHI HRMS'}
@@ -140,7 +140,7 @@ export const SignInGate: React.FC = () => {
         </div>
 
         <div className="px-8 py-4 text-center text-[11px] text-[#99808E]">
-          SIDDHI HRMS · Single-Mill Industrial Workforce &amp; Payroll
+          Yashoda Linen · SIDDHI HRMS Workforce &amp; Payroll
         </div>
       </div>
     </div>

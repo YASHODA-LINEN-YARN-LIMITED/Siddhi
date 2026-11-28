@@ -100,7 +100,7 @@ export const ReportsAuditModule: React.FC = () => {
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => exportRowsToCsv(`siddhi-${selectedReport}`, reportData.columns, reportData.rows)}
+              onClick={() => exportRowsToCsv(`yashoda-linen-${selectedReport}`, reportData.columns, reportData.rows)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" /> Export CSV
@@ -136,9 +136,14 @@ export const ReportsAuditModule: React.FC = () => {
             ))}
           </div>
 
-          <div className="bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+          <div className="print-sheet bg-white dark:bg-[#170E15] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">{reportData?.title || 'Generating report...'}</h3>
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#C82333] dark:text-[#F45B4B]">
+                  Yashoda Linen
+                </div>
+                <h3 className="text-sm font-semibold">{reportData?.title || 'Generating report...'}</h3>
+              </div>
               <span className="text-xs font-mono text-slate-500">{reportData?.rows?.length || 0} rows</span>
             </div>
 

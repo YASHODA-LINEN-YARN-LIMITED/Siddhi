@@ -3,7 +3,7 @@ export type LangCode = 'en' | 'bn' | 'hi';
 export const TRANSLATIONS: Record<LangCode, Record<string, string>> = {
   en: {
     brand: 'SIDDHI HRMS',
-    subtitle: 'Industrial Workforce & Payroll',
+    subtitle: 'Yashoda Linen',
     navDashboard: 'Dashboards',
     navMasters: 'Masters & Employees',
     navTimeOffice: 'Time Office & Biometric',
@@ -26,7 +26,7 @@ export const TRANSLATIONS: Record<LangCode, Record<string, string>> = {
   },
   bn: {
     brand: 'সিদ্ধি এইচআরএমএস',
-    subtitle: 'মিল কর্মী ও বেতন ব্যবস্থাপনা',
+    subtitle: 'যশোদা লিনেন',
     navDashboard: 'ড্যাশবোর্ড',
     navMasters: 'মাস্টার ও কর্মী তালিকা',
     navTimeOffice: 'টাইম অফিস ও বায়োমেট্রিক',
@@ -49,7 +49,7 @@ export const TRANSLATIONS: Record<LangCode, Record<string, string>> = {
   },
   hi: {
     brand: 'सिद्धि एचआरएमएस',
-    subtitle: 'औद्योगिक श्रम एवं पेरोल प्रणाली',
+    subtitle: 'यशोदा लिनेन',
     navDashboard: 'डैशबोर्ड',
     navMasters: 'मास्टर एवं कर्मचारी',
     navTimeOffice: 'टाइम ऑफिस व बायोमेट्रिक',

@@ -72,7 +72,7 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
   }, [initialResultId, results]);
 
   // Company debit account details for Bank RTGS / NEFT Bulk File & Covering Letter
-  const [companyName, setCompanyName] = useState('SIDDHI INDUSTRIAL MILL UNIT');
+  const [companyName, setCompanyName] = useState('Yashoda Linen');
   const [debitBankName, setDebitBankName] = useState('State Bank of India — Commercial Branch, Kolkata');
   const [debitAccountNo, setDebitAccountNo] = useState('391004582019');
   const [valueDate, setValueDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -164,12 +164,13 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
       ];
     });
     const fileSlug = activePeriod?.periodCode || 'latest';
-    exportRowsToCsv(`SIDDHI-BANK-RTGS-NEFT-${fileSlug}.csv`, columns, rows);
+    exportRowsToCsv(`Yashoda-Linen-BANK-RTGS-NEFT-${fileSlug}.csv`, columns, rows);
   };
 
   const handleDownloadSingleSlipCsv = (slip: any) => {
     const sb = slip.calculationTrace?.salaryBreakup || null;
     const rows: Array<Array<string | number>> = [
+      ['Company Name', companyName],
       ['Payslip No', slip.payslipNo],
       ['Pay Period', slip.periodName || activePeriod?.periodName || '-'],
       ['Employee Code', slip.employeeCode],
@@ -202,7 +203,7 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
       ['Total Deductions', Number(slip.totalDeductions || 0).toFixed(2)],
       ['Net Salary Payable', Number(slip.netPay || 0).toFixed(2)],
     ];
-    exportRowsToCsv(`SalarySlip-${slip.employeeCode}-${slip.periodCode || 'pay'}.csv`, ['Field', 'Value'], rows);
+    exportRowsToCsv(`Yashoda-Linen-SalarySlip-${slip.employeeCode}-${slip.periodCode || 'pay'}.csv`, ['Field', 'Value'], rows);
   };
 
   // Extract detailed itemized earnings for the selected salary slip
@@ -364,12 +365,12 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
                 {/* Slip Header */}
                 <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b-2 border-slate-900">
                   <div>
-                    <div className="text-[11px] font-bold uppercase tracking-widest text-[#C82333]">
+                    <h2 className="text-xl font-extrabold uppercase tracking-wide text-[#C82333]">
                       {companyName}
-                    </div>
-                    <h2 className="text-lg font-bold tracking-tight mt-0.5">
-                      SALARY SLIP &amp; WAGE PAYMENT ADVICE
                     </h2>
+                    <div className="text-sm font-bold tracking-tight text-slate-900 mt-0.5">
+                      SALARY SLIP &amp; WAGE PAYMENT ADVICE
+                    </div>
                     <div className="text-[11px] text-slate-600 mt-0.5">
                       Pay Period: <strong>{activeSlip.periodName || activePeriod?.periodName}</strong> ({activeSlip.periodStart || activePeriod?.periodStart} to {activeSlip.periodEnd || activePeriod?.periodEnd})
                     </div>
@@ -493,7 +494,7 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
                     Employer Share (Excluded from Net): EPF {formatINRDecimal(activeSlip.epfEmployer)} · ESIC {formatINRDecimal(activeSlip.esiEmployer)} · Total CTC {formatINRDecimal(activeSlip.totalEmployerCost)}
                   </div>
                   <div className="font-medium text-slate-500">
-                    Computer-generated payslip · SIDDHI HRMS
+                    Computer-generated payslip · {companyName} (SIDDHI HRMS)
                   </div>
                 </div>
               </div>
@@ -691,7 +692,7 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
               <div className="pt-8 grid grid-cols-2 gap-8 text-[11px]">
                 <div>
                   <div className="border-t border-slate-400 pt-2 font-semibold">Prepared By (Payroll / Accounts Officer)</div>
-                  <div className="text-slate-500">SIDDHI HRMS Payroll Desk</div>
+                  <div className="text-slate-500">{companyName} Payroll Desk</div>
                 </div>
                 <div className="text-right">
                   <div className="border-t border-slate-400 pt-2 font-semibold">Authorized Signatory ({companyName})</div>
