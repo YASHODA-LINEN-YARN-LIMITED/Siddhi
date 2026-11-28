@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Factory, Lock, User, Eye, EyeOff, ShieldCheck, Clock, Calculator, Users } from 'lucide-react';
+import { Factory, Lock, User, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export const SignInGate: React.FC = () => {
@@ -27,70 +27,26 @@ export const SignInGate: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#FCF9FA] dark:bg-[#0D070C] text-[#1B0B15] dark:text-[#FAF5F7] flex flex-col lg:flex-row">
-      {/* Left Hero Panel — Framed with the user's Prism Silk Ribbon artwork */}
-      <div className="relative lg:w-[54%] overflow-hidden flex flex-col justify-between p-10 lg:p-16 border-b lg:border-b-0 lg:border-r border-[#EAE0E5] dark:border-[#2E1D2A] bg-[#180912] text-white">
+      {/* Left Brand Artwork Panel */}
+      <div className="relative lg:w-[52%] min-h-[220px] overflow-hidden flex flex-col justify-between p-10 lg:p-14 border-b lg:border-b-0 lg:border-r border-[#EAE0E5] dark:border-[#2E1D2A] bg-[#180912] text-white">
         <img
           src="/assets/aistudio/pexels-diva-33501878_17b6b411.jpg"
           alt="SIDDHI HRMS Prism Theme Backdrop"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#1B0914]/90 via-[#2D0D20]/75 to-[#062417]/85" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#1B0914]/75 via-[#2D0D20]/45 to-[#062417]/65" />
 
-        <div className="relative z-10">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#C82333] flex items-center justify-center shadow-sm">
-              <Factory className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <div className="text-lg font-bold tracking-tight">SIDDHI HRMS</div>
-              <div className="text-xs text-rose-100/80">Enterprise Industrial Workforce &amp; Payroll</div>
-            </div>
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-[#C82333] flex items-center justify-center shadow-sm">
+            <Factory className="w-5 h-5 text-white" />
           </div>
-
-          <h1 className="mt-14 text-3xl lg:text-4xl font-bold tracking-tight leading-tight max-w-xl text-white">
-            Single-Mill Industrial Attendance, Piece-Rate Wages &amp; Statutory Payroll
-          </h1>
-          <p className="mt-4 text-sm text-rose-50/85 leading-relaxed max-w-lg">
-            Precision shift control for continuous manufacturing plants — covering Permanent, Badli, Casual, and Contract workers from biometric punches to West Bengal statutory compliance and bank disbursement.
-          </p>
-
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-xl">
-            <div className="border-t border-white/20 pt-4">
-              <div className="flex items-center gap-2 text-[#FF8A7A] text-xs font-semibold uppercase tracking-wider">
-                <Clock className="w-4 h-4" /> Time Office &amp; Shifts
-              </div>
-              <p className="mt-1.5 text-xs text-rose-50/80 leading-relaxed">
-                Cross-midnight C-Shift attendance, ADMS biometric ingestion, Badli replacement rosters, and missing-punch regularisation.
-              </p>
-            </div>
-            <div className="border-t border-white/20 pt-4">
-              <div className="flex items-center gap-2 text-[#52E595] text-xs font-semibold uppercase tracking-wider">
-                <Calculator className="w-4 h-4" /> Wages &amp; Incentives
-              </div>
-              <p className="mt-1.5 text-xs text-rose-50/80 leading-relaxed">
-                Piece-rate production with automatic minimum-wage floor top-up, excess-target incentives, and Factories Act 2x overtime.
-              </p>
-            </div>
-            <div className="border-t border-white/20 pt-4">
-              <div className="flex items-center gap-2 text-[#FF8A7A] text-xs font-semibold uppercase tracking-wider">
-                <ShieldCheck className="w-4 h-4" /> Statutory &amp; Audit
-              </div>
-              <p className="mt-1.5 text-xs text-rose-50/80 leading-relaxed">
-                Configurable EPF/PF Trust, ESIC, West Bengal PT slabs, LWF, balanced Dr/Cr payroll journals, and calculation traces.
-              </p>
-            </div>
-            <div className="border-t border-white/20 pt-4">
-              <div className="flex items-center gap-2 text-[#52E595] text-xs font-semibold uppercase tracking-wider">
-                <Users className="w-4 h-4" /> Full Workforce Lifecycle
-              </div>
-              <p className="mt-1.5 text-xs text-rose-50/80 leading-relaxed">
-                Manpower requisitions, candidate conversion, onboarding, transactional leave ledger, safety, canteen, and F&amp;F settlements.
-              </p>
-            </div>
+          <div>
+            <div className="text-xl font-bold tracking-tight">SIDDHI HRMS</div>
+            <div className="text-xs text-rose-100/85">Enterprise Workforce &amp; Payroll</div>
           </div>
         </div>
 
-        <div className="relative z-10 mt-12 pt-6 border-t border-white/15 text-xs text-rose-100/75 flex items-center justify-between">
+        <div className="relative z-10 pt-6 border-t border-white/20 text-xs text-rose-50/85 flex items-center justify-between">
           <span>IST (Asia/Kolkata) · INR (₹)</span>
           <span>English · বাংলা · हिन्दी</span>
         </div>
