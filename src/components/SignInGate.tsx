@@ -30,7 +30,7 @@ export const SignInGate: React.FC = () => {
       {/* Left Brand Artwork Panel */}
       <div className="relative lg:w-[52%] min-h-[220px] overflow-hidden flex flex-col justify-between p-10 lg:p-14 border-b lg:border-b-0 lg:border-r border-[#EAE0E5] dark:border-[#2E1D2A] bg-[#180912] text-white">
         <img
-          src="/assets/aistudio/pexels-diva-33501878_17b6b411.jpg"
+          src="./assets/aistudio/pexels-diva-33501878_17b6b411.jpg"
           alt="SIDDHI HRMS Prism Theme Backdrop"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
         />

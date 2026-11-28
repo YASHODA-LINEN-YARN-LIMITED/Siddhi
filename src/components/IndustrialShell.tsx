@@ -117,7 +117,7 @@ export const IndustrialShell: React.FC<IndustrialShellProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="relative w-8 h-8 rounded-md overflow-hidden bg-[#1B0B15] flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700">
               <img
-                src="/assets/aistudio/pexels-diva-33501878_17b6b411.jpg"
+                src="./assets/aistudio/pexels-diva-33501878_17b6b411.jpg"
                 alt=""
                 aria-hidden="true"
                 className="absolute inset-0 w-full h-full object-cover opacity-55"

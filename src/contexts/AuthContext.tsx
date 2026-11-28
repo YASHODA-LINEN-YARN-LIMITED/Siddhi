@@ -71,6 +71,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        const msg =
+          'Backend API server is not running on this static host (e.g. GitHub Pages). Please open the full-stack Node.js + PostgreSQL deployment URL.';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data.error || 'Invalid username or password.';
