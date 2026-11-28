@@ -369,7 +369,7 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
                       {companyName}
                     </h2>
                     <div className="text-sm font-bold tracking-tight text-slate-900 mt-0.5">
-                      SALARY SLIP &amp; WAGE PAYMENT ADVICE
+                      SALARY SLIP
                     </div>
                     <div className="text-[11px] text-slate-600 mt-0.5">
                       Pay Period: <strong>{activeSlip.periodName || activePeriod?.periodName}</strong> ({activeSlip.periodStart || activePeriod?.periodStart} to {activeSlip.periodEnd || activePeriod?.periodEnd})
@@ -485,16 +485,6 @@ export const SalarySlipAndBankPanel: React.FC<SalarySlipAndBankPanelProps> = ({
                   </div>
                   <div className="text-2xl font-bold font-mono tabular-nums text-emerald-800">
                     {formatINRDecimal(activeSlip.netPay)}
-                  </div>
-                </div>
-
-                {/* Employer Contributions & Signature Footer */}
-                <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-600">
-                  <div className="font-mono tabular-nums">
-                    Employer Share (Excluded from Net): EPF {formatINRDecimal(activeSlip.epfEmployer)} · ESIC {formatINRDecimal(activeSlip.esiEmployer)} · Total CTC {formatINRDecimal(activeSlip.totalEmployerCost)}
-                  </div>
-                  <div className="font-medium text-slate-500">
-                    Computer-generated payslip · {companyName} (SIDDHI HRMS)
                   </div>
                 </div>
               </div>
