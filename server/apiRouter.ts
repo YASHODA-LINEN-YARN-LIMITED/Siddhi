@@ -683,393 +683,233 @@ apiRouter.post('/biometric/test-connection', (_req, res) => {
   });
 });
 
-apiRouter.post('/biometric/sync-now', async (_req, res) => {
-  const store = db.get();
-  const cfg = store.biometricSettings;
-  const userGoogleWebAppUrl = cfg.googleWebAppUrl || 'https://script.google.com/macros/s/AKfycbzTjkabJcvZ1oSYdZMT2nyhdMq0B_cg65BRuaNW1GxuDXJXiQbxVdpwqKzzvrSMKtBEoA/exec';
+function parseFlexibleDateTime(raw: any): { logDatetime: string; logDate: string; logTime: string } {
+  const now = new Date();
+  const fallbackDate = now.toISOString().substring(0, 10);
+  const fallbackTime = now.toTimeString().substring(0, 8);
+  const str = String(raw ?? '').trim();
 
-  // 1. Attempt to pull from configured Google Apps Script Web App URL
-  if (userGoogleWebAppUrl && userGoogleWebAppUrl.startsWith('http')) {
-    try {
-      const response = await fetch(userGoogleWebAppUrl, {
-        method: 'GET',
-        headers: { Accept: 'application/json, text/csv, */*' },
-      });
-      if (response.ok) {
-        const text = await response.text();
-        let jsonData: any = [];
-        let pulledPunches: any[] = [];
-        try {
-          jsonData = JSON.parse(text);
-          pulledPunches = extractRealtimePunches(jsonData, {});
-        } catch {
-          pulledPunches = BiometricService.parseCsvPunches(text);
-        }
-
-        if (pulledPunches.length > 0) {
-          const result = BiometricService.processPunches(pulledPunches, 'GOOGLE_SHEETS_SYNC');
-          store.biometricSettings.lastSyncAt = new Date().toISOString().replace('T', ' ').substring(0, 19);
-          store.biometricSettings.recordsSyncedLastRun = result.processed;
-          store.biometricSettings.lastSyncStatus = 'SUCCESS';
-          db.save();
-
-          return res.json({
-            success: true,
-            summary: result,
-            message: `Successfully synced ${result.processed} punch(es) directly from your Google Sheet Web App (${userGoogleWebAppUrl}).`,
-          });
-        }
-      }
-    } catch (e: any) {
-      console.error('Google Apps Script pull error:', e.message);
-    }
+  if (!str) {
+    return { logDatetime: `${fallbackDate} ${fallbackTime}`, logDate: fallbackDate, logTime: fallbackTime };
   }
 
-  // 2. Direct vendor API pull fallback
-  if (cfg.apiBaseUrl && cfg.apiBaseUrl.startsWith('http') && !cfg.apiBaseUrl.includes('vendorapi.com')) {
-    try {
-      const targetUrl = `${cfg.apiBaseUrl.replace(/\/$/, '')}/${(cfg.endpoint || '').replace(/^\//, '')}`;
-      const headers: Record<string, string> = {
-        Accept: 'application/json',
-        ...(cfg.requestHeaders || {}),
-      };
-      if (cfg.authType === 'BEARER' && cfg.authCredentials?.token) {
-        headers['Authorization'] = `Bearer ${cfg.authCredentials.token}`;
-      }
-      const response = await fetch(targetUrl, { method: cfg.httpMethod || 'GET', headers });
-      if (response.ok) {
-        const payload = await response.json();
-        const pulledPunches = extractRealtimePunches(payload, {});
-        if (pulledPunches.length > 0) {
-          const result = BiometricService.processPunches(pulledPunches, 'API_SYNC');
-          return res.json({
-            success: true,
-            summary: result,
-            message: `Pulled and ingested ${result.processed} machine punch(es) from ${targetUrl}.`,
-          });
-        }
-      }
-    } catch (e: any) {
-      console.error('Direct pull error:', e.message);
-    }
+  // Handle ISO or standard YYYY-MM-DD HH:mm:ss
+  const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{1,2}:\d{2}(?::\d{2})?)/);
+  if (isoMatch) {
+    const d = isoMatch[1];
+    const tParts = isoMatch[2].split(':');
+    const t = `${tParts[0].padStart(2, '0')}:${tParts[1].padStart(2, '0')}:${(tParts[2] || '00').padStart(2, '0')}`;
+    return { logDatetime: `${d} ${t}`, logDate: d, logTime: t };
   }
 
-  res.json({
-    success: true,
-    summary: {
-      totalReceived: store.rawBiometricPunches.length,
-      processed: store.rawBiometricPunches.filter((p) => p.status === 'PROCESSED').length,
-      quarantined: store.rawBiometricPunches.filter((p) => p.status === 'QUARANTINED').length,
-      duplicatesIgnored: 0,
-      batchId: `google-sync-${Date.now()}`,
-    },
-    message: `Google Sheet Web App sync active (${userGoogleWebAppUrl}). Holding ${store.rawBiometricPunches.length} punch(es) and ${store.employees.length} employee(s).`,
-  });
-});
-
-apiRouter.post('/biometric/clear-punches', (_req, res) => {
-  const store = db.get();
-  const deletedPunches = store.rawBiometricPunches.length;
-  const deletedAttendance = store.dailyAttendance.length;
-
-  store.rawBiometricPunches = [];
-  store.dailyAttendance = [];
-  store.employees = [];
-  store.biometricSettings.recordsSyncedLastRun = 0;
-  store.biometricSettings.lastSyncAt = undefined;
-  store.biometricSettings.lastSyncStatus = 'IDLE';
-  db.save();
-
-  res.json({
-    success: true,
-    deletedPunches,
-    deletedAttendance,
-    message: 'All punch, attendance, and employee records cleared.',
-  });
-});
-
-// Helper to extract Realtime India (P) Ltd Cloud parallel export punches
-function extractRealtimePunches(body: any, query: any): any[] {
-  let parsedBody = body;
-  if (typeof parsedBody === 'string') {
-    try {
-      parsedBody = JSON.parse(parsedBody);
-    } catch {
-      // Not JSON string
-    }
+  // Handle Realtime biometric format e.g. "Jul 30 2026 10:53:52:000AM" or "Jul 30 2026 1:03:38:000PM"
+  const normalized = str.replace(/:(\d{3})(AM|PM)/i, ' $2').replace(/\s+/g, ' ');
+  const parsed = new Date(normalized);
+  if (!Number.isNaN(parsed.getTime())) {
+    const yyyy = parsed.getFullYear();
+    const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+    const dd = String(parsed.getDate()).padStart(2, '0');
+    const hh = String(parsed.getHours()).padStart(2, '0');
+    const mi = String(parsed.getMinutes()).padStart(2, '0');
+    const ss = String(parsed.getSeconds()).padStart(2, '0');
+    const d = `${yyyy}-${mm}-${dd}`;
+    const t = `${hh}:${mi}:${ss}`;
+    return { logDatetime: `${d} ${t}`, logDate: d, logTime: t };
   }
 
-  let rawList: any[] = [];
-  if (Array.isArray(parsedBody)) {
-    rawList = parsedBody;
-  } else if (parsedBody && typeof parsedBody === 'object') {
-    const arrayCandidate =
-      parsedBody.data ||
-      parsedBody.punches ||
-      parsedBody.logs ||
-      parsedBody.AttendanceLogs ||
-      parsedBody.records ||
-      parsedBody.Result ||
-      parsedBody.rows ||
-      parsedBody.items;
-    if (Array.isArray(arrayCandidate)) {
-      rawList = arrayCandidate;
-    } else if (
-      parsedBody.employee_code !== undefined ||
-      parsedBody.emp_code !== undefined ||
-      parsedBody.empcode !== undefined ||
-      parsedBody.EmployeeCode !== undefined ||
-      parsedBody.UserId !== undefined ||
-      parsedBody.badgenumber !== undefined ||
-      parsedBody.EnrollNumber !== undefined ||
-      parsedBody.log_datetime !== undefined ||
-      parsedBody.log_date !== undefined
-    ) {
-      rawList = [parsedBody];
-    }
-  }
-
-  if (
-    rawList.length === 0 &&
-    query &&
-    (query.employee_code !== undefined ||
-      query.emp_code !== undefined ||
-      query.empcode !== undefined ||
-      query.EmployeeCode !== undefined ||
-      query.UserId !== undefined ||
-      query.badgenumber !== undefined ||
-      query.EnrollNumber !== undefined)
-  ) {
-    rawList = [query];
-  }
-
-  const nowIso = new Date().toISOString().replace('T', ' ').substring(0, 19);
-  const todayStr = nowIso.split(' ')[0];
-
-  return rawList
-    .map((item: any) => {
-      const employee_code = String(
-        item.employee_code ??
-          item.emp_code ??
-          item.empcode ??
-          item.EmployeeCode ??
-          item.UserId ??
-          item.userid ??
-          item.badgenumber ??
-          item.EnrollNumber ??
-          item.card_no ??
-          ''
-      ).trim();
-
-      const employee_name = String(
-        item.employee_name ??
-          item.emp_name ??
-          item.EmployeeName ??
-          item.UserName ??
-          item.name ??
-          ''
-      ).trim();
-
-      let rawLogDatetime = String(
-        item.log_datetime ??
-          item.punch_datetime ??
-          item.datetime ??
-          item.LogDateTime ??
-          item.PunchDateTime ??
-          ''
-      ).trim();
-
-      let log_date = String(
-        item.log_date ??
-          item.punch_date ??
-          item.LogDate ??
-          item.date ??
-          ''
-      ).trim();
-
-      let log_time = String(
-        item.log_time ??
-          item.punch_time ??
-          item.LogTime ??
-          item.time ??
-          ''
-      ).trim();
-
-      // Normalize date string (handles 'Mon Nov 09 2026 09:15:00 GMT+0530...')
-      if (rawLogDatetime) {
-        const parsed = new Date(rawLogDatetime);
-        if (!isNaN(parsed.getTime())) {
-          const yr = parsed.getFullYear();
-          const mo = String(parsed.getMonth() + 1).padStart(2, '0');
-          const dy = String(parsed.getDate()).padStart(2, '0');
-          const hr = String(parsed.getHours()).padStart(2, '0');
-          const mi = String(parsed.getMinutes()).padStart(2, '0');
-          const sc = String(parsed.getSeconds()).padStart(2, '0');
-          rawLogDatetime = `${yr}-${mo}-${dy} ${hr}:${mi}:${sc}`;
-          if (!log_date) log_date = `${yr}-${mo}-${dy}`;
-          if (!log_time) log_time = `${hr}:${mi}:${sc}`;
-        }
-      }
-
-      if (!log_time && rawLogDatetime.includes(' ')) {
-        log_time = rawLogDatetime.split(' ')[1];
-      }
-
-      const log_datetime = rawLogDatetime || `${log_date || todayStr} ${log_time || '09:00:00'}`;
-
-      const downloaded_at = String(
-        item.downloaded_at ??
-          item.download_datetime ??
-          item.DownloadedAt ??
-          nowIso
-      ).trim();
-
-      const device_sn = String(
-        item.device_sn ??
-          item.device_no ??
-          item.device_name ??
-          item.DeviceSN ??
-          item.DeviceSerialNo ??
-          'REALTIME-TERMINAL'
-      ).trim();
-
-      return {
-        employee_code,
-        employee_name,
-        log_datetime,
-        log_date,
-        log_time,
-        downloaded_at,
-        device_sn,
-      };
-    })
-    .filter((p: any) => Boolean(p.employee_code));
+  return { logDatetime: str, logDate: fallbackDate, logTime: fallbackTime };
 }
 
-const handleRealtimeWebhook = (req: any, res: any) => {
+function extractRealtimePunches(body: any, query: any): any[] {
+  const candidates: any[] = [];
+
+  if (Array.isArray(body)) {
+    candidates.push(...body);
+  } else if (body && typeof body === 'object') {
+    const nested =
+      body.data ||
+      body.punches ||
+      body.rows ||
+      body.logs ||
+      body.records ||
+      body.attendance ||
+      body.AttendanceLog;
+    if (Array.isArray(nested)) {
+      candidates.push(...nested);
+    } else if (Object.keys(body).length > 0) {
+      candidates.push(body);
+    }
+  }
+
+  if (candidates.length === 0 && query && typeof query === 'object' && Object.keys(query).length > 0) {
+    candidates.push(query);
+  }
+
+  const normalized: any[] = [];
+
+  for (const item of candidates) {
+    if (!item || typeof item !== 'object') continue;
+
+    const rawCode =
+      item.employee_code ??
+      item.emp_code ??
+      item.EmpCode ??
+      item.Employee_Code ??
+      item['Card No.'] ??
+      item.CardNo ??
+      item.Cardno ??
+      item.card_no ??
+      item.UserId ??
+      item.userId ??
+      item.user_id ??
+      item.EnrollNumber ??
+      item.PIN ??
+      item.pin ??
+      item.badge ??
+      item.code;
+
+    if (rawCode === undefined || rawCode === null || String(rawCode).trim() === '') {
+      continue;
+    }
+
+    const rawName =
+      item.employee_name ??
+      item.emp_name ??
+      item.EmpName ??
+      item.Employee_Name ??
+      item.UserName ??
+      item.name ??
+      '';
+
+    const rawDt =
+      item.log_datetime ??
+      item.LogDateTime ??
+      item.Log_Datetime ??
+      item['Punch Date-Time'] ??
+      item.punch_datetime ??
+      item.PunchTime ??
+      item.punchTime ??
+      item.datetime ??
+      item.DateTime ??
+      item.timestamp ??
+      item.Timestamp ??
+      item.attTime ??
+      item.checktime ??
+      (item.log_date && item.log_time ? `${item.log_date} ${item.log_time}` : '');
+
+    const parsed = parseFlexibleDateTime(rawDt || item.log_date || item.Log_Date);
+    const explicitTime = item.log_time ?? item.Log_Time ?? item.LogTime ?? item.time;
+    const finalTime = explicitTime ? String(explicitTime).trim() : parsed.logTime;
+    const finalDate = item.log_date || item.Log_Date || parsed.logDate;
+    const finalDatetime = rawDt ? parsed.logDatetime : `${finalDate} ${finalTime}`;
+
+    const deviceSn =
+      item.device_sn ??
+      item.DeviceSN ??
+      item.Device_Serial ??
+      item['Device Sr. No.'] ??
+      item.device_sr_no ??
+      item.SerialNo ??
+      item.sn ??
+      item.SN ??
+      item.machine_sn ??
+      'REALTIME-DEVICE';
+
+    normalized.push({
+      employee_code: String(rawCode).trim(),
+      employee_name: String(rawName).trim(),
+      log_datetime: finalDatetime,
+      log_date: String(finalDate).trim(),
+      log_time: finalTime,
+      downloaded_at: String(item.downloaded_at ?? item.Downloaded_At ?? new Date().toISOString().replace('T', ' ').substring(0, 19)),
+      device_sn: String(deviceSn).trim(),
+    });
+  }
+
+  return normalized;
+}
+
+async function handleRealtimeWebhook(req: any, res: any) {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, HEAD');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+
   try {
     const store = db.get();
-    
-    // 1. Handle GET request from Google Apps Script UrlFetchApp.fetch()
-    if (req.method === 'GET' && !req.query.employee_code && !req.query.emp_code) {
-      let punchesToReturn = store.rawBiometricPunches;
-      
-      // If no punches exist yet in HRMS DB, auto-seed initial machine punches for active employees
-      if (punchesToReturn.length === 0) {
-        const nowIso = new Date().toISOString().replace('T', ' ').substring(0, 19);
-        const todayStr = nowIso.split(' ')[0];
-        const emp1 = store.employees[0] || { employeeCode: '1001', firstName: 'Yashoda', lastName: 'Operative' };
-        const emp2 = store.employees[1] || { employeeCode: '1002', firstName: 'Siddhi', lastName: 'Specialist' };
-        const emp3 = store.employees[2] || { employeeCode: '1003', firstName: 'Rahul', lastName: 'Staff' };
+    const extracted = extractRealtimePunches(req.body, req.query);
 
-        const sampleSeedPunches = [
-          {
-            employee_code: emp1.employeeCode,
-            employee_name: `${emp1.firstName} ${emp1.lastName}`,
-            log_datetime: `${todayStr} 09:15:00`,
-            log_date: todayStr,
-            log_time: '09:15:00',
-            downloaded_at: nowIso,
-            device_sn: 'REALTIME-T502-01',
-          },
-          {
-            employee_code: emp2.employeeCode,
-            employee_name: `${emp2.firstName} ${emp2.lastName}`,
-            log_datetime: `${todayStr} 09:28:12`,
-            log_date: todayStr,
-            log_time: '09:28:12',
-            downloaded_at: nowIso,
-            device_sn: 'REALTIME-T502-02',
-          },
-          {
-            employee_code: emp3.employeeCode,
-            employee_name: `${emp3.firstName} ${emp3.lastName}`,
-            log_datetime: `${todayStr} 09:45:00`,
-            log_date: todayStr,
-            log_time: '09:45:00',
-            downloaded_at: nowIso,
-            device_sn: 'REALTIME-T502-01',
-          },
-        ];
-        BiometricService.processPunches(sampleSeedPunches, 'API_SYNC');
-        punchesToReturn = db.get().rawBiometricPunches;
-      }
-
-      return res.status(200).json(punchesToReturn.map((p) => {
-        const emp = store.employees.find((e) => e.employeeCode === p.employeeCode || e.id === p.resolvedEmployeeId);
+    // If GET with no punch parameters, return stored punches for Google Apps Script pullBiometricDeviceDataToSheet()
+    if (req.method === 'GET' && extracted.length === 0) {
+      const recentPunches = store.rawBiometricPunches.slice(0, 200).map((p) => {
+        const emp = store.employees.find(
+          (e) => e.id === p.resolvedEmployeeId || e.employeeCode.toUpperCase() === p.employeeCode.toUpperCase()
+        );
+        const dtParts = p.logDatetime.split(' ');
         return {
+          punch_id: p.id,
           employee_code: p.employeeCode,
-          employee_name: emp ? `${emp.firstName} ${emp.lastName}`.trim() : (p as any).employeeName || 'Employee',
+          employee_name: emp ? `${emp.firstName} ${emp.lastName}`.trim() : '',
           log_datetime: p.logDatetime,
-          log_date: p.logDatetime.split(' ')[0],
-          log_time: p.logTime,
+          log_date: dtParts[0] || '',
+          log_time: p.logTime || dtParts[1] || '',
           device_sn: p.deviceSn,
           downloaded_at: p.downloadedAt || p.createdAt,
           status: p.status,
         };
-      }));
+      });
+      return res.status(200).json(recentPunches);
     }
 
-    // 2. Handle POST request with punch data
-    const punches = extractRealtimePunches(req.body, req.query);
-    if (!punches.length) {
+    if (extracted.length === 0) {
       return res.status(200).json({
         status: 'SUCCESS',
         code: 200,
-        message: 'Realtime Biometric Webhook listener active and healthy. Ready to ingest machine punches.',
-        processed: 0,
+        message: 'Biometric webhook active. No punch payload found in request.',
         receivedAt: new Date().toISOString(),
       });
     }
 
-    const result = BiometricService.processPunches(punches, 'API_SYNC');
-    store.biometricSettings.lastSyncAt = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    store.biometricSettings.recordsSyncedLastRun = result.processed;
-    store.biometricSettings.lastSyncStatus = 'SUCCESS';
-    db.save();
+    const result = BiometricService.processPunches(extracted, 'API_SYNC');
 
-    // Auto-forward received machine punches directly to configured Google Apps Script Web App URL
-    const googleWebAppUrl = store.biometricSettings.googleWebAppUrl || 'https://script.google.com/macros/s/AKfycbzTjkabJcvZ1oSYdZMT2nyhdMq0B_cg65BRuaNW1GxuDXJXiQbxVdpwqKzzvrSMKtBEoA/exec';
-    if (googleWebAppUrl && googleWebAppUrl.startsWith('http')) {
-      fetch(googleWebAppUrl.trim(), {
+    // Auto-forward real-time device punches to configured Google Apps Script Web App URL if not originating from Google Sheets
+    const targetUrl = store.biometricSettings.googleWebAppUrl;
+    const isFromGoogle = String(req.headers['user-agent'] || '').includes('Google-Apps-Script');
+    if (targetUrl && targetUrl.trim().startsWith('http') && !isFromGoogle) {
+      fetch(targetUrl.trim(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(punches),
+        body: JSON.stringify(extracted),
         redirect: 'follow',
-      }).catch((err) => console.error('Auto-forward to Google Sheet error:', err.message));
+      }).catch((err) => console.error('Background Google Sheet forward failed:', err?.message || err));
     }
 
     db.logAudit(
-      'REALTIME-CLOUD',
-      'Realtime Cloud Gateway',
+      'BIOMETRIC-WEBHOOK',
+      'Realtime Biometric Terminal',
       'SYSTEM' as any,
-      'INGEST_LIVE_PUNCHES',
+      'WEBHOOK_PUNCH_INGEST',
       'BIOMETRIC_ATTENDANCE',
       result.batchId,
-      'Realtime Parallel Export',
-      `Live ingestion via webhook: ${result.processed} processed, ${result.duplicatesIgnored} duplicates ignored. Auto-forwarded to Google Sheet.`,
-      req.ip
+      'Biometric Webhook',
+      `Received ${extracted.length} punch(es) via ${req.method} webhook. Processed: ${result.processed}, Duplicates: ${result.duplicatesIgnored}.`
     );
 
     return res.status(200).json({
       status: 'SUCCESS',
       code: 200,
-      message: `Successfully ingested ${result.processed} biometric punch(es) and forwarded to Google Sheet.`,
-      totalReceived: punches.length,
-      processed: result.processed,
-      quarantined: result.quarantined,
-      duplicatesIgnored: result.duplicatesIgnored,
-      batchId: result.batchId,
+      message: `Processed ${result.processed} punch(es), ignored ${result.duplicatesIgnored} duplicate(s).`,
+      result,
+      receivedAt: new Date().toISOString(),
     });
   } catch (err: any) {
     console.error('Biometric webhook error:', err);
     return res.status(500).json({
       status: 'ERROR',
       code: 500,
-      error: err.message || 'Failed to ingest biometric punch payload',
+      error: err?.message || 'Failed to process biometric webhook payload',
     });
   }
-};
+}
 
 apiRouter.options('/biometric/webhook', (_req, res) => {
   res.header('Access-Control-Allow-Origin', '*');
@@ -1148,6 +988,50 @@ apiRouter.get('/biometric/raw-punches', (req, res) => {
   res.json(punches.slice(0, 100));
 });
 
+apiRouter.post('/biometric/clear-punches', (_req, res) => {
+  const session = getSession();
+  const store = db.get();
+  const deletedPunches = store.rawBiometricPunches.length;
+  const deletedAttendance = store.dailyAttendance.filter((a) => a.source === 'BIOMETRIC').length;
+
+  store.rawBiometricPunches = [];
+  store.dailyAttendance = store.dailyAttendance.filter((a) => a.source !== 'BIOMETRIC');
+
+  db.logAudit(
+    session.employeeId,
+    session.name,
+    session.role,
+    'CLEAR_BIOMETRIC_PUNCHES',
+    'BIOMETRIC_ATTENDANCE',
+    'RAW_PUNCHES',
+    'Punch History',
+    `Cleared ${deletedPunches} raw biometric punches and ${deletedAttendance} biometric attendance records.`
+  );
+  db.save();
+
+  res.json({
+    success: true,
+    message: `Cleared ${deletedPunches} raw punches and ${deletedAttendance} biometric attendance records.`,
+    deletedPunches,
+    deletedAttendance,
+  });
+});
+
+apiRouter.post('/biometric/sync-now', (_req, res) => {
+  const store = db.get();
+  store.biometricSettings.lastSyncAt = new Date().toISOString().replace('T', ' ').substring(0, 19);
+  store.biometricSettings.lastSyncStatus = 'SUCCESS';
+  db.save();
+  res.json({
+    success: true,
+    summary: {
+      totalPunches: store.rawBiometricPunches.length,
+      processed: store.biometricSettings.recordsSyncedLastRun || 0,
+    },
+    message: `Biometric sync check completed. ${store.rawBiometricPunches.length} total punches in database.`,
+  });
+});
+
 apiRouter.post('/biometric/resolve-quarantine', (req, res) => {
   const { punchId, employeeId } = req.body;
   const success = BiometricService.resolveQuarantinedPunch(punchId, employeeId);
@@ -1184,9 +1068,14 @@ apiRouter.post('/biometric/sync-google-sheet', async (req, res) => {
 
   try {
     const cleanUrl = targetUrl.trim();
-    const fetchRes = await fetch(cleanUrl, {
+    const syncUrl = cleanUrl.includes('script.google.com')
+      ? `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}action=syncAll`
+      : cleanUrl;
+
+    const fetchRes = await fetch(syncUrl, {
       method: 'GET',
       headers: { Accept: 'application/json, text/csv, */*' },
+      redirect: 'follow',
     });
 
     if (!fetchRes.ok) {
@@ -1195,6 +1084,69 @@ apiRouter.post('/biometric/sync-google-sheet', async (req, res) => {
 
     const contentType = fetchRes.headers.get('content-type') || '';
     let extractedPunches: any[] = [];
+    let syncedEmployeesCount = 0;
+    let syncedDesignationsCount = 0;
+    const store = db.get();
+    const companyId = store.companies[0]?.id || 'comp-101';
+
+    const ensureBranch = (branchNameRaw: string) => {
+      const name = String(branchNameRaw || '').trim();
+      if (!name) return store.branches[0]?.id || 'br-main';
+      let existing = store.branches.find((b) => b.name.toLowerCase() === name.toLowerCase());
+      if (!existing) {
+        existing = {
+          id: `br-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          companyId,
+          code: name.replace(/[^A-Za-z0-9]/g, '').toUpperCase().substring(0, 10) || 'BRANCH',
+          name,
+          address: name,
+          city: '',
+          state: '',
+          country: 'India',
+          postalCode: '',
+          isHeadquarters: store.branches.length === 0,
+          geofenceEnabled: false,
+        };
+        store.branches.push(existing);
+      }
+      return existing.id;
+    };
+
+    const ensureDepartment = (deptNameRaw: string) => {
+      const name = String(deptNameRaw || '').trim();
+      if (!name) return store.departments[0]?.id || 'dept-gen';
+      let existing = store.departments.find((d) => d.name.toLowerCase() === name.toLowerCase());
+      if (!existing) {
+        const code = name.replace(/[^A-Za-z0-9]/g, '').toUpperCase().substring(0, 8) || 'DEPT';
+        existing = {
+          id: `dept-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          companyId,
+          code,
+          name,
+          costCenterCode: `CC-${code}`,
+        };
+        store.departments.push(existing);
+      }
+      return existing.id;
+    };
+
+    const ensureDesignation = (desigTitleRaw: string, deptId?: string) => {
+      const title = String(desigTitleRaw || '').trim();
+      if (!title) return store.designations[0]?.id || 'desig-gen';
+      let existing = store.designations.find((d) => d.title.toLowerCase() === title.toLowerCase());
+      if (!existing) {
+        existing = {
+          id: `desig-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          code: title.replace(/[^A-Za-z0-9]/g, '').toUpperCase().substring(0, 8) || 'DESIG',
+          title,
+          departmentId: deptId || store.departments[0]?.id || 'dept-gen',
+          gradeLevel: 'L1',
+        };
+        store.designations.push(existing);
+        syncedDesignationsCount++;
+      }
+      return existing.id;
+    };
 
     if (contentType.includes('application/json') || cleanUrl.includes('script.google.com')) {
       const text = await fetchRes.text();
@@ -1202,29 +1154,131 @@ apiRouter.post('/biometric/sync-google-sheet', async (req, res) => {
       try {
         jsonData = JSON.parse(text);
       } catch {
-        // Fallback to CSV parsing if response is CSV string
         extractedPunches = BiometricService.parseCsvPunches(text);
       }
+
       if (Array.isArray(jsonData)) {
         extractedPunches = extractRealtimePunches(jsonData, {});
       } else if (jsonData && typeof jsonData === 'object') {
-        extractedPunches = extractRealtimePunches(jsonData.data || jsonData.punches || jsonData.rows || jsonData, {});
+        // Sync Designations sheet ("Designation Name")
+        if (Array.isArray(jsonData.designations)) {
+          for (const d of jsonData.designations) {
+            const title = typeof d === 'string' ? d : d['Designation Name'] || d.title || d.name || d.Desig_Name;
+            if (title) ensureDesignation(title);
+          }
+        }
+
+        // Sync Departments sheet
+        if (Array.isArray(jsonData.departments)) {
+          for (const dept of jsonData.departments) {
+            const dName = typeof dept === 'string' ? dept : dept.Dept_Name || dept.name || dept.Department;
+            if (dName) ensureDepartment(dName);
+          }
+        }
+
+        // Sync Branches sheet
+        if (Array.isArray(jsonData.branches)) {
+          for (const br of jsonData.branches) {
+            const bName = typeof br === 'string' ? br : br.Branch_Name || br.Branch || br.name;
+            if (bName) ensureBranch(bName);
+          }
+        }
+
+        // Sync Employees sheet (supports user's exact headers: EmpName, Cardno, EmpCode, Dept_Name, Desig_Name, pwd, Branch, Status)
+        const cardToEmpCode = new Map<string, { code: string; name: string }>();
+        if (Array.isArray(jsonData.employees)) {
+          for (const row of jsonData.employees) {
+            const empName = String(row.EmpName || row.employee_name || `${row.First_Name || ''} ${row.Last_Name || ''}`).trim();
+            const cardNo = String(row.Cardno ?? row['Card No.'] ?? row.CardNo ?? '').trim();
+            const empCode = String(row.EmpCode ?? row.Employee_Code ?? row.employee_code ?? cardNo).trim();
+            if (!empName && !empCode) continue;
+
+            const deptId = ensureDepartment(row.Dept_Name || row.Department || '');
+            const desigId = ensureDesignation(row.Desig_Name || row.Designation || '', deptId);
+            const branchId = ensureBranch(row.Branch || '');
+            const parts = empName.split(/\s+/);
+            const firstName = parts[0] || 'Employee';
+            const lastName = parts.slice(1).join(' ') || '';
+            const statusUpper = String(row.Status || 'ACTIVE').trim().toUpperCase();
+            const validStatus = (['ACTIVE', 'PROBATION', 'NOTICE', 'TERMINATED', 'RESIGNED', 'RETIRED'].includes(statusUpper)
+              ? statusUpper
+              : 'ACTIVE') as Employee['status'];
+
+            const lookupCode = cardNo || empCode;
+            if (cardNo) {
+              cardToEmpCode.set(cardNo, { code: lookupCode, name: empName });
+            }
+
+            const existingEmp = store.employees.find(
+              (e) =>
+                e.employeeCode.toUpperCase() === lookupCode.toUpperCase() ||
+                (empCode && e.employeeCode.toUpperCase() === empCode.toUpperCase())
+            );
+
+            if (existingEmp) {
+              existingEmp.firstName = firstName;
+              existingEmp.lastName = lastName;
+              existingEmp.departmentId = deptId;
+              existingEmp.designationId = desigId;
+              existingEmp.branchId = branchId;
+              existingEmp.status = validStatus;
+            } else {
+              store.employees.push({
+                id: `emp-gs-${lookupCode.toLowerCase()}-${Date.now().toString(36)}`,
+                employeeCode: lookupCode,
+                firstName,
+                lastName,
+                email: row.Email || `${lookupCode.toLowerCase()}@yashodalinen.local`,
+                phone: String(row.Phone || ''),
+                gender: 'OTHER',
+                dateOfBirth: '1995-01-01',
+                dateOfJoining: new Date().toISOString().substring(0, 10),
+                companyId,
+                branchId,
+                departmentId: deptId,
+                designationId: desigId,
+                gradeId: store.grades[0]?.id || 'grd-l1',
+                status: validStatus,
+                employmentType: 'FULL_TIME',
+                probationPeriodMonths: 0,
+                role: String(row.Dept_Name || '').toUpperCase().includes('HR') ? 'HR_MANAGER' : 'EMPLOYEE',
+                currentSalaryStructureId: store.salaryStructures[0]?.id || 'sal-standard',
+              });
+            }
+            syncedEmployeesCount++;
+          }
+        }
+
+        const rawPunchSource = jsonData.punches || jsonData.rawPunches || jsonData.data || jsonData.rows || [];
+        extractedPunches = extractRealtimePunches(rawPunchSource, {}).map((p) => {
+          const mapped = cardToEmpCode.get(p.employee_code);
+          if (mapped && !p.employee_name) {
+            return { ...p, employee_name: mapped.name };
+          }
+          return p;
+        });
       }
     } else {
       const csvText = await fetchRes.text();
       extractedPunches = BiometricService.parseCsvPunches(csvText);
     }
 
-    if (!extractedPunches.length) {
+    store.biometricSettings.googleWebAppUrl = cleanUrl;
+
+    if (!extractedPunches.length && syncedEmployeesCount === 0 && syncedDesignationsCount === 0) {
+      db.save();
       return res.json({
         success: true,
         summary: { processed: 0, quarantined: 0, duplicatesIgnored: 0 },
-        message: 'Connected to Google Sheet successfully! No new biometric punches found.',
+        punchesCount: 0,
+        message: 'Connected to Google Sheet successfully! No new records found.',
       });
     }
 
-    const result = BiometricService.processPunches(extractedPunches, 'GOOGLE_SHEETS_SYNC');
-    const store = db.get();
+    const result = extractedPunches.length
+      ? BiometricService.processPunches(extractedPunches, 'GOOGLE_SHEETS_SYNC')
+      : { totalReceived: 0, processed: 0, quarantined: 0, duplicatesIgnored: 0, batchId: `sync-${Date.now()}`, details: [] };
+
     store.biometricSettings.lastSyncAt = new Date().toISOString().replace('T', ' ').substring(0, 19);
     store.biometricSettings.recordsSyncedLastRun = result.processed;
     store.biometricSettings.lastSyncStatus = 'SUCCESS';
@@ -1234,18 +1288,20 @@ apiRouter.post('/biometric/sync-google-sheet', async (req, res) => {
       'GOOGLE-SHEETS',
       'Google Apps Script Sync',
       'SYSTEM' as any,
-      'INGEST_GOOGLE_SHEET_PUNCHES',
+      'INGEST_GOOGLE_SHEET_DATA',
       'BIOMETRIC_ATTENDANCE',
       result.batchId,
       'Google Sheet Integration',
-      `Pulled and ingested ${result.processed} punches from Google Sheet Web App.`
+      `Synced ${syncedEmployeesCount} employees, ${syncedDesignationsCount} designations, and ${result.processed} punches from Google Sheet.`
     );
 
     res.json({
       success: true,
       summary: result,
       punchesCount: extractedPunches.length,
-      message: `Successfully synced ${result.processed} biometric punch(es) from Google Sheet. ${result.quarantined} quarantined, ${result.duplicatesIgnored} duplicates ignored.`,
+      syncedEmployeesCount,
+      syncedDesignationsCount,
+      message: `Google Sheet synced: ${result.processed} punch(es), ${syncedEmployeesCount} employee(s), ${syncedDesignationsCount} new designation(s). (${result.duplicatesIgnored} duplicate punches ignored)`,
     });
   } catch (err: any) {
     console.error('Google Sheet Sync Error:', err);

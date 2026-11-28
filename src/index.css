@@ -1,1 +1,77 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Image-derived Prism Ribbon Palette: Vermilion Crimson, Deep Plum, Emerald Prism */
+  --color-prism-crimson: #C82333;
+  --color-prism-vermilion: #D93829;
+  --color-prism-plum: #8F1D58;
+  --color-prism-mulberry: #3D122C;
+  --color-prism-emerald: #009A49;
+  --color-prism-canvas: #FCF9FA;
+  --color-prism-ink: #1B0B15;
+  --color-prism-border: #EAE0E5;
+  --color-prism-dark-canvas: #0D070C;
+  --color-prism-dark-card: #170E15;
+  --color-prism-dark-border: #2E1D2A;
+
+  /* Remap teal utility scale to the uploaded image's Vermilion-Crimson & Plum Prism palette */
+  --color-teal-50: #FFF1F3;
+  --color-teal-100: #FFE0E6;
+  --color-teal-200: #FFC2CE;
+  --color-teal-300: #F88FA6;
+  --color-teal-400: #EC5469;
+  --color-teal-500: #D93829;
+  --color-teal-600: #C82333;
+  --color-teal-700: #A81B35;
+  --color-teal-800: #8F1D58;
+  --color-teal-900: #5E143B;
+  --color-teal-950: #380B22;
+
+  /* Tune emerald scale to the image's crisp translucent prism green */
+  --color-emerald-400: #22C572;
+  --color-emerald-500: #00B259;
+  --color-emerald-600: #009A49;
+  --color-emerald-700: #007D3B;
+  --color-emerald-800: #065F30;
+
+  /* Tune slate neutrals subtly with warm plum-tinted gallery contrast */
+  --color-slate-50: #FAF6F8;
+  --color-slate-100: #F4ECF0;
+  --color-slate-200: #E8DCE2;
+  --color-slate-300: #D5C4CD;
+  --color-slate-400: #99808E;
+  --color-slate-500: #6E5564;
+  --color-slate-600: #503A47;
+  --color-slate-700: #392432;
+  --color-slate-800: #281723;
+  --color-slate-900: #190D16;
+  --color-slate-950: #0D070C;
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.prism-accent-bar {
+  background: linear-gradient(90deg, #D93829 0%, #C82333 34%, #8F1D58 64%, #009A49 100%);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

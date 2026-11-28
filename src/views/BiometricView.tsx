@@ -63,79 +63,154 @@ export const BiometricView: React.FC = () => {
   const [csvFeedback, setCsvFeedback] = useState<string | null>(null);
 
   const appsScriptCode = `/**
- * SIDDHI HRMS & REALTIME BIOMETRIC GOOGLE APPS SCRIPT (Code.gs)
+ * SIDDHI HRMS - FULL PRODUCTION GOOGLE SHEETS BACKEND & BIOMETRIC SYNC (Code.gs)
  * Webhook API URL: ${webhookApiUrl}
+ *
+ * SAFE MODE: Never deletes or overwrites existing sheets or manually entered data
+ * (Preserves your existing 'Raw_Punches', 'Employees', and 'Designation Name' tabs).
  */
 
-// 1. Automatically adds a custom menu in Google Sheets when opened!
+// 1. Custom Menu in Google Sheets
 function onOpen() {
-  setupAutoSheets();
   SpreadsheetApp.getUi()
     .createMenu('🚀 Siddhi HRMS')
-    .addItem('1. Initialize All Sheets & Headers', 'setupAutoSheets')
+    .addItem('1. Create Missing Sheets & Headers (Safe)', 'setupAutoSheets')
     .addItem('2. Pull Live Biometric Punches Now', 'pullBiometricDeviceDataToSheet')
     .addItem('3. Enable 30-Min Auto Sync Trigger', 'create30MinSyncTrigger')
     .addToUi();
 }
 
-// 2. Creates all 4 sheets automatically with colored headers
+// 2. Non-destructively creates all sheets & headers mapped to every HRMS Menu & Submenu
 function setupAutoSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  
-  // Sheet 1: Raw_Punches
-  let punchSheet = ss.getSheetByName('Raw_Punches');
-  if (!punchSheet) {
-    punchSheet = ss.insertSheet('Raw_Punches');
-  }
-  if (punchSheet.getLastRow() === 0) {
-    punchSheet.appendRow([
-      'Punch_ID', 'Employee_Code', 'Employee_Name', 'Log_Datetime', 
-      'Log_Date', 'Log_Time', 'Device_Serial', 'Downloaded_At', 'Status', 'Received_At'
-    ]);
-    punchSheet.getRange(1, 1, 1, 10).setFontWeight('bold').setBackground('#E8F5E9');
+
+  const sheetDefinitions = [
+    // --- EXISTING MANUAL SHEETS (NEVER OVERWRITTEN IF DATA EXISTS) ---
+    { name: 'Raw_Punches', color: '#E8F5E9', headers: ['Card No.', 'Punch Date-Time', 'Device Sr. No.'] },
+    { name: 'Employees', color: '#E3F2FD', headers: ['EmpName', 'Cardno', 'EmpCode', 'Dept_Name', 'Desig_Name', 'pwd', 'Branch', 'Status'] },
+    { name: 'Designation Name', color: '#FFF8E1', headers: ['Designation Name'] },
+
+    // --- MENU 1: DEVICE SETUP ---
+    { name: 'Machines', color: '#EDE7F6', headers: ['Machine_ID', 'Machine_Name', 'Device_Sr_No', 'IP_Address', 'Port', 'Branch', 'Protocol', 'Webhook_URL', 'Status', 'Last_Sync'] },
+    { name: 'Hardware_Setup', color: '#EDE7F6', headers: ['Setting_Key', 'Setting_Value', 'Device_Sr_No', 'Description', 'Updated_At'] },
+
+    // --- MENU 2: FILE (MASTER DATA) ---
+    { name: 'Company', color: '#E3F2FD', headers: ['Company_Code', 'Company_Name', 'Legal_Name', 'Tax_ID_GST', 'Currency', 'Timezone', 'FY_Start', 'Email', 'Phone', 'Address'] },
+    { name: 'Branches', color: '#E3F2FD', headers: ['Branch_Code', 'Branch_Name', 'Company_Code', 'Address', 'City', 'State', 'Country', 'Postal_Code', 'Is_HQ', 'Geofence_Enabled', 'Latitude', 'Longitude', 'Radius_Meters'] },
+    { name: 'Departments', color: '#E3F2FD', headers: ['Dept_Code', 'Dept_Name', 'Company_Code', 'HOD_EmpCode', 'Cost_Center', 'Status'] },
+    { name: 'Office_Time_Policy', color: '#E3F2FD', headers: ['Policy_ID', 'Policy_Name', 'Late_Grace_Mins', 'Early_Exit_Grace_Mins', 'Half_Day_Hours', 'Full_Day_Hours', 'OT_After_Mins', 'Weekly_Off', 'Status'] },
+    { name: 'Shift_Details', color: '#E3F2FD', headers: ['Shift_Code', 'Shift_Name', 'Start_Time', 'End_Time', 'Grace_Mins', 'Break_Mins', 'Half_Day_Hours', 'Full_Day_Hours', 'Is_Overnight', 'Weekly_Off_Days'] },
+    { name: 'Define_Leave', color: '#E3F2FD', headers: ['Leave_Code', 'Leave_Name', 'Annual_Quota', 'Carry_Forward_Max', 'Is_Paid', 'Encashment_Allowed', 'Probation_Allowed', 'Requires_Attachment'] },
+    { name: 'Define_Holiday', color: '#E3F2FD', headers: ['Holiday_ID', 'Holiday_Name', 'Date', 'Branch', 'Is_Restricted', 'Description'] },
+    { name: 'Employee_Rejoining', color: '#E3F2FD', headers: ['Rejoin_ID', 'EmpCode', 'EmpName', 'Old_EmpCode', 'Previous_Exit_Date', 'Rejoining_Date', 'Dept_Name', 'Desig_Name', 'Branch', 'Remarks', 'Status'] },
+
+    // --- MENU 3: TRANSACTION ---
+    { name: 'Leave_Opening_Entry', color: '#FFF3E0', headers: ['Year', 'EmpCode', 'EmpName', 'Leave_Code', 'Opening_Balance', 'Accrued', 'Used', 'Closing_Balance', 'Updated_At'] },
+    { name: 'Leave_Applications', color: '#FFF3E0', headers: ['Request_ID', 'EmpCode', 'EmpName', 'Leave_Code', 'Start_Date', 'End_Date', 'Days_Count', 'Is_Half_Day', 'Reason', 'Status', 'Approver_Code', 'Approver_Comments', 'Applied_At'] },
+    { name: 'Shift_Changes', color: '#FFF3E0', headers: ['Change_ID', 'EmpCode', 'EmpName', 'From_Shift', 'To_Shift', 'Effective_From', 'Effective_To', 'Reason', 'Status', 'Approved_By'] },
+    { name: 'Shift_Roster', color: '#FFF3E0', headers: ['Date', 'EmpCode', 'EmpName', 'Dept_Name', 'Shift_Code', 'Shift_Name', 'Is_Weekly_Off', 'Generated_At'] },
+    { name: 'Manual_Punches', color: '#FFF3E0', headers: ['Punch_ID', 'EmpCode', 'Cardno', 'EmpName', 'Punch_Date', 'Punch_In', 'Punch_Out', 'Punch_Type', 'GPS_Lat', 'GPS_Lng', 'Reason', 'Approval_Status', 'Approved_By', 'Created_At'] },
+    { name: 'Daily_Attendance', color: '#FFF8E1', headers: ['Date', 'EmpCode', 'Cardno', 'EmpName', 'Dept_Name', 'Desig_Name', 'Branch', 'Shift_Code', 'First_In', 'Last_Out', 'Punch_Count', 'Work_Hours', 'Late_Mins', 'Early_Exit_Mins', 'OT_Mins', 'Status', 'Source'] },
+
+    // --- MENU 4: DATA DOWNLOAD ---
+    { name: 'AGL_File_Uploads', color: '#E8F5E9', headers: ['Upload_ID', 'File_Name', 'Device_Sr_No', 'Total_Rows', 'Processed', 'Duplicates', 'Uploaded_By', 'Uploaded_At'] },
+    { name: 'Sync_Logs', color: '#F3E5F5', headers: ['Timestamp', 'Source', 'Punches_Received', 'Status', 'Response_Details'] },
+
+    // --- MENU 5: REPORTS ---
+    { name: 'Monthly_Attendance_Report', color: '#E0F7FA', headers: ['Month_Year', 'EmpCode', 'EmpName', 'Dept_Name', 'Desig_Name', 'Branch', 'Total_Days', 'Present_Days', 'Late_Days', 'Half_Days', 'Absent_Days', 'Leave_Days', 'Weekly_Offs', 'Holidays', 'OT_Hours', 'Payable_Days'] },
+    { name: 'GPS_Desk_Photo_Logs', color: '#E0F7FA', headers: ['Log_ID', 'EmpCode', 'EmpName', 'Log_Datetime', 'Punch_Mode', 'Latitude', 'Longitude', 'Location_Address', 'Photo_URL', 'Approval_Status'] },
+
+    // --- MENU 6: PAYROLL ---
+    { name: 'Salary_Structures', color: '#FCE4EC', headers: ['Structure_ID', 'EmpCode', 'EmpName', 'Gross_Monthly', 'Basic', 'HRA', 'DA', 'Conveyance', 'Medical', 'Special_Allowance', 'EPF_Applicable', 'ESI_Applicable', 'PT_Applicable', 'Bank_Name', 'Account_No', 'IFSC', 'UAN_PF_No', 'ESI_No'] },
+    { name: 'Loans_Advances', color: '#FCE4EC', headers: ['Loan_ID', 'EmpCode', 'EmpName', 'Loan_Type', 'Principal_Amount', 'Repayment_Months', 'Monthly_EMI', 'Disbursed_Date', 'Total_Paid', 'Balance_Remaining', 'Status'] },
+    { name: 'Bonus_Payroll', color: '#FCE4EC', headers: ['Bonus_ID', 'Month_Year', 'EmpCode', 'EmpName', 'Bonus_Type', 'Amount', 'Remarks', 'Payment_Status'] },
+    { name: 'Conveyance_Expenses', color: '#FCE4EC', headers: ['Claim_ID', 'EmpCode', 'EmpName', 'Claim_Date', 'Category', 'Amount', 'Description', 'Receipt_Ref', 'Status', 'Approved_By'] },
+    { name: 'Monthly_Payroll', color: '#FCE4EC', headers: ['Payroll_ID', 'Month_Year', 'EmpCode', 'EmpName', 'Dept_Name', 'Branch', 'Payable_Days', 'Unpaid_Days', 'Basic', 'HRA', 'DA', 'Conveyance', 'Special_Allowance', 'OT_Pay', 'Bonus', 'Gross_Earnings', 'EPF_Emp', 'ESI_Emp', 'PT', 'TDS', 'Loan_EMI', 'LOP_Deduction', 'Total_Deductions', 'Net_Salary', 'Payment_Status'] },
+
+    // --- MENU 7: ACCESS CONTROL ---
+    { name: 'Daily_Access_Report', color: '#EFEBE9', headers: ['Date', 'Card_No', 'EmpCode', 'EmpName', 'Device_Sr_No', 'Door_Zone', 'Punch_Time', 'Access_Result'] },
+
+    // --- MENU 8: ADMIN ---
+    { name: 'Users_Roles', color: '#ECEFF1', headers: ['User_ID', 'EmpCode', 'Username', 'Email', 'Role', 'Branch_Access', 'Status', 'Last_Login'] },
+    { name: 'Notifications_SMS', color: '#ECEFF1', headers: ['Notification_ID', 'Channel', 'Recipient', 'Title', 'Message', 'Trigger_Event', 'Status', 'Sent_At'] },
+    { name: 'Error_Audit_Logs', color: '#ECEFF1', headers: ['Log_ID', 'Timestamp', 'Actor', 'Role', 'Module', 'Action', 'Entity', 'Details'] }
+  ];
+
+  let createdCount = 0;
+  let preservedCount = 0;
+
+  for (let i = 0; i < sheetDefinitions.length; i++) {
+    const def = sheetDefinitions[i];
+    let sheet = ss.getSheetByName(def.name);
+    if (!sheet) {
+      sheet = ss.insertSheet(def.name);
+      createdCount++;
+    }
+    // SAFE CHECK: Only write headers if the sheet is completely empty!
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(def.headers);
+      sheet.getRange(1, 1, 1, def.headers.length).setFontWeight('bold').setBackground(def.color);
+      sheet.setFrozenRows(1);
+    } else {
+      preservedCount++;
+    }
   }
 
-  // Sheet 2: Employees
-  let empSheet = ss.getSheetByName('Employees');
-  if (!empSheet) {
-    empSheet = ss.insertSheet('Employees');
-  }
-  if (empSheet.getLastRow() === 0) {
-    empSheet.appendRow([
-      'Employee_Code', 'First_Name', 'Last_Name', 'Department', 'Designation', 'Status'
-    ]);
-    empSheet.getRange(1, 1, 1, 6).setFontWeight('bold').setBackground('#E3F2FD');
-  }
-
-  // Sheet 3: Daily_Attendance
-  let attSheet = ss.getSheetByName('Daily_Attendance');
-  if (!attSheet) {
-    attSheet = ss.insertSheet('Daily_Attendance');
-  }
-  if (attSheet.getLastRow() === 0) {
-    attSheet.appendRow([
-      'Date', 'Employee_Code', 'Employee_Name', 'First_In', 'Last_Out', 'Work_Hours', 'Status'
-    ]);
-    attSheet.getRange(1, 1, 1, 7).setFontWeight('bold').setBackground('#FFF8E1');
-  }
-
-  // Sheet 4: Sync_Logs
-  let logSheet = ss.getSheetByName('Sync_Logs');
-  if (!logSheet) {
-    logSheet = ss.insertSheet('Sync_Logs');
-  }
-  if (logSheet.getLastRow() === 0) {
-    logSheet.appendRow(['Timestamp', 'Punches_Received', 'Status', 'Response_Details']);
-    logSheet.getRange(1, 1, 1, 4).setFontWeight('bold').setBackground('#F3E5F5');
+  const ui = (typeof SpreadsheetApp.getUi === 'function') ? SpreadsheetApp.getUi() : null;
+  if (ui) {
+    ui.alert('Siddhi HRMS Setup Complete! Created ' + createdCount + ' new sheet(s). Preserved ' + preservedCount + ' existing sheet(s) with your manual data untouched.');
   }
 }
 
-// 3. Pulls live punches from Siddhi HRMS API and writes to Google Sheet
+// Helper: Reads any sheet into an array of objects using its Row 1 headers
+function readSheetAsObjects(ss, sheetName) {
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const values = sheet.getDataRange().getDisplayValues();
+  const headers = values[0];
+  const rows = [];
+  for (let r = 1; r < values.length; r++) {
+    const obj = {};
+    let hasValue = false;
+    for (let c = 0; c < headers.length; c++) {
+      const key = String(headers[c] || '').trim();
+      if (!key) continue;
+      const val = String(values[r][c] || '').trim();
+      if (val) hasValue = true;
+      obj[key] = val;
+    }
+    if (hasValue) rows.push(obj);
+  }
+  return rows;
+}
+
+// Helper: Appends a punch matching the sheet's actual column layout (3-col manual format OR 10-col format)
+function appendPunchSafe(punchSheet, p, nowStr) {
+  const headers = punchSheet.getLastRow() > 0
+    ? punchSheet.getRange(1, 1, 1, punchSheet.getLastColumn()).getDisplayValues()[0].map(function(h) { return String(h).trim().toLowerCase(); })
+    : [];
+
+  const cardOrCode = String(p.employee_code || p.emp_code || p['Card No.'] || p.UserId || '').trim();
+  const punchDt = String(p.log_datetime || p['Punch Date-Time'] || p.LogDateTime || nowStr).trim();
+  const deviceSn = String(p.device_sn || p['Device Sr. No.'] || p.DeviceSN || 'REALTIME-DEVICE').trim();
+
+  if (headers.length <= 4 && headers[0] && headers[0].indexOf('card') !== -1) {
+    // Matches user's existing 3-column Raw_Punches layout: Card No. | Punch Date-Time | Device Sr. No.
+    punchSheet.appendRow([cardOrCode, punchDt, deviceSn]);
+  } else {
+    const empName = String(p.employee_name || p.UserName || '').trim();
+    const logDate = String(p.log_date || punchDt.split(' ')[0] || '').trim();
+    const logTime = String(p.log_time || punchDt.split(' ')[1] || '').trim();
+    const punchId = 'P-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+    punchSheet.appendRow([punchId, cardOrCode, empName, punchDt, logDate, logTime, deviceSn, p.downloaded_at || nowStr, 'PROCESSED', nowStr]);
+  }
+}
+
+// 3. Pulls live punches from Siddhi HRMS API and writes to Raw_Punches
 function pullBiometricDeviceDataToSheet() {
-  setupAutoSheets();
   const webhookUrl = '${webhookApiUrl}';
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const punchSheet = ss.getSheetByName('Raw_Punches');
+  const punchSheet = ss.getSheetByName('Raw_Punches') || ss.insertSheet('Raw_Punches');
   const ui = (typeof SpreadsheetApp.getUi === 'function') ? SpreadsheetApp.getUi() : null;
 
   try {
@@ -147,32 +222,17 @@ function pullBiometricDeviceDataToSheet() {
 
     const statusCode = response.getResponseCode();
     if (statusCode === 200) {
-      const text = response.getContentText();
       let punches = [];
-      try {
-        punches = JSON.parse(text);
-      } catch (e) {}
+      try { punches = JSON.parse(response.getContentText()); } catch (e) {}
 
       if (Array.isArray(punches) && punches.length > 0) {
         const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
         for (let i = 0; i < punches.length; i++) {
-          const p = punches[i];
-          punchSheet.appendRow([
-            'P-' + Date.now() + '-' + i,
-            p.employee_code || p.emp_code || '',
-            p.employee_name || '',
-            p.log_datetime || '',
-            p.log_date || '',
-            p.log_time || '',
-            p.device_sn || 'REALTIME-DEVICE',
-            p.downloaded_at || nowStr,
-            p.status || 'PROCESSED',
-            nowStr
-          ]);
+          appendPunchSafe(punchSheet, punches[i], nowStr);
         }
-        if (ui) ui.alert('Success: Fetched & added ' + punches.length + ' biometric punch(es) to Google Sheet!');
+        if (ui) ui.alert('Success: Added ' + punches.length + ' biometric punch(es) to Raw_Punches!');
       } else {
-        if (ui) ui.alert('Connected to Siddhi HRMS API successfully! No punches pending.');
+        if (ui) ui.alert('Connected to Siddhi HRMS API successfully! No new punches pending.');
       }
     } else {
       if (ui) ui.alert('API Response Error: Status code ' + statusCode);
@@ -185,42 +245,34 @@ function pullBiometricDeviceDataToSheet() {
 // 4. Receives direct POST payloads from Biometric Hardware or HRMS
 function doPost(e) {
   try {
-    setupAutoSheets();
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const punchSheet = ss.getSheetByName('Raw_Punches');
-    
+    const punchSheet = ss.getSheetByName('Raw_Punches') || ss.insertSheet('Raw_Punches');
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+
     let contents = [];
     if (e && e.postData && e.postData.contents) {
       const data = JSON.parse(e.postData.contents);
       contents = Array.isArray(data) ? data : [data];
     }
 
-    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
     let addedCount = 0;
-
     for (let i = 0; i < contents.length; i++) {
       const p = contents[i];
-      const empCode = String(p.employee_code || p.emp_code || p.UserId || '').trim();
+      const empCode = String(p.employee_code || p.emp_code || p['Card No.'] || p.UserId || '').trim();
       if (!empCode) continue;
-
-      const empName = String(p.employee_name || p.UserName || '').trim();
-      const logDt = String(p.log_datetime || p.LogDateTime || nowStr).trim();
-      const logDate = String(p.log_date || logDt.split(' ')[0] || '').trim();
-      const logTime = String(p.log_time || logDt.split(' ')[1] || '').trim();
-      const deviceSn = String(p.device_sn || p.DeviceSN || 'REALTIME-DEVICE').trim();
-      const downloadedAt = String(p.downloaded_at || nowStr).trim();
-      const punchId = 'P-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
-
-      punchSheet.appendRow([
-        punchId, empCode, empName, logDt, logDate, logTime, deviceSn, downloadedAt, 'PROCESSED', nowStr
-      ]);
+      appendPunchSafe(punchSheet, p, nowStr);
       addedCount++;
+    }
+
+    const logSheet = ss.getSheetByName('Sync_Logs');
+    if (logSheet) {
+      logSheet.appendRow([nowStr, 'WEBHOOK_POST', addedCount, 'SUCCESS', 'Ingested into Raw_Punches']);
     }
 
     return ContentService.createTextOutput(JSON.stringify({
       status: 'SUCCESS',
       code: 200,
-      message: 'Ingested ' + addedCount + ' punch(es) into Google Sheet',
+      message: 'Ingested ' + addedCount + ' punch(es) into Raw_Punches',
       receivedAt: nowStr
     })).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
@@ -232,27 +284,24 @@ function doPost(e) {
   }
 }
 
-// 5. Handles GET requests
+// 5. Handles GET requests from Siddhi HRMS (returns Raw_Punches, Employees, Designation Name, Departments, Branches)
 function doGet(e) {
-  setupAutoSheets();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const punchSheet = ss.getSheetByName('Raw_Punches');
-  const data = punchSheet.getDataRange().getValues();
+  const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : '';
 
-  const punches = [];
-  for (let r = 1; r < data.length; r++) {
-    punches.push({
-      employee_code: String(data[r][1]),
-      employee_name: String(data[r][2]),
-      log_datetime: String(data[r][3]),
-      log_date: String(data[r][4]),
-      log_time: String(data[r][5]),
-      device_sn: String(data[r][6]),
-      downloaded_at: String(data[r][7]),
-      status: String(data[r][8])
-    });
+  if (action === 'syncAll') {
+    const payload = {
+      punches: readSheetAsObjects(ss, 'Raw_Punches'),
+      employees: readSheetAsObjects(ss, 'Employees'),
+      designations: readSheetAsObjects(ss, 'Designation Name'),
+      departments: readSheetAsObjects(ss, 'Departments'),
+      branches: readSheetAsObjects(ss, 'Branches')
+    };
+    return ContentService.createTextOutput(JSON.stringify(payload))
+      .setMimeType(ContentService.MimeType.JSON);
   }
 
+  const punches = readSheetAsObjects(ss, 'Raw_Punches');
   return ContentService.createTextOutput(JSON.stringify(punches))
     .setMimeType(ContentService.MimeType.JSON);
 }
@@ -269,9 +318,9 @@ function create30MinSyncTrigger() {
     .timeBased()
     .everyMinutes(30)
     .create();
-  
+
   const ui = (typeof SpreadsheetApp.getUi === 'function') ? SpreadsheetApp.getUi() : null;
-  if (ui) ui.alert('30-Minute Auto Sync Trigger created! Google Sheet will pull punches automatically every 30 minutes.');
+  if (ui) ui.alert('30-Minute Auto Sync Trigger enabled!');
 }`;
 
   const handleCopyGsScript = () => {

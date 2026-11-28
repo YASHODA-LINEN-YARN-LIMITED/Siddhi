@@ -1,0 +1,1318 @@
+Complete HRMS & Payroll Software – Master Blueprint
+To create a professional, enterprise-grade HRMS (Human Resource Management System), the software should cover the entire employee lifecycle, from recruitment and joining to attendance, overtime, salary processing, statutory compliance, and full and final settlement.
+
+For a manufacturing company such as Bally Jute Company Limited, I recommend building an industrial HRMS rather than an ordinary office attendance and payroll system. It must handle permanent workers, temporary workers, contract labour, office staff, shift workers, piece-rate wages and departmental production-linked incentives.
+
+Suggested software name: VELORA HRMS & Payroll.
+
+The architecture below assumes a single mill, with multiple departments, sections, shifts and employee categories. Multi-company and multi-mill management are excluded.
+1. Market research and software references
+I reviewed publicly available HRMS documentation and manufacturing-specific software features. These are useful references for designing VELORA.
+Reference software	Features worth implementing
+Frappe HR	Database architecture, employee lifecycle, formula-based payroll
+greytHR	Industrial attendance, overtime, payroll, employee portal
+factoHR	Statutory compliance, PF trust, gratuity
+HROne	Blue-collar workforce management
+Keka	Employee experience, payroll, performance
+Darwinbox	Enterprise HR workflows
+NeevHR	Biometric ADMS, shift-based overtime
+Workforce360	Contract labour, gate management, canteen, safety
+
+The strongest architectural reference is Frappe HR's documented payroll model, combined with the manufacturing workforce features of greytHR and the contract labour management of Workforce360. 
+Frappe Docs+5
+
+
+Commercial vendors do not generally publish their entire internal database structure. Therefore, the following is an original, recommended database architecture, rather than a copy of their proprietary tables.
+2. Complete HRMS workflow
+
+3. Recommended software scope
+Functional modules32
+
+
+Proposed database size200+
+Tables, depending on enabled features
+
+DeploymentSingle mill
+Centralized database
+
+Payroll supportMulti-cycle
+Daily, weekly, fortnightly, monthly
+
+
+Sl.	Module name
+01	HR Dashboard
+02	Organisation & General Masters
+03	Employee Management
+04	Recruitment Management
+05	Employee Onboarding
+06	Biometric Device Management
+07	Gate & Time Office Management
+08	Shift & Roster Management
+09	Attendance Management
+10	Attendance Regularisation
+11	Leave Management
+12	Holiday & Weekly Off Management
+13	Overtime Management
+14	Manpower Planning
+15	Contractor & Casual Labour
+16	Piece-Rate Wage Management
+17	Production Incentive Management
+18	Salary Structure Management
+19	Loan & Advance Management
+20	Payroll Processing
+21	Arrear & Supplementary Payroll
+22	Statutory Compliance
+23	Bonus & Gratuity
+24	Bank Payment & Accounts Integration
+25	Canteen & Welfare Management
+26	Training, Skill & Safety Management
+27	Performance Management
+28	Employee Disciplinary Management
+29	Separation & Full and Final Settlement
+30	Employee & Manager Self-Service
+31	MIS Reports & Analytics
+32	Administration, Security & Audit
+
+
+4. Complete master development prompt
+The following prompt can be given directly to an AI coding agent, Codex or your software development team. It includes the proposed database table names, important fields, business relationships, transaction forms and calculation rules.
+VELORA – Enterprise HRMS, Attendance, Wages & Payroll Management System
+Company: Bally Jute Company Limited
+Industry: Jute Manufacturing
+Application: Enterprise Human Resource Management System
+Architecture: Single Mill, Centralized Database
+Country: India
+State: West Bengal
+Currency: INR
+Time Zone: Asia/Kolkata
+1. Project objective
+Develop a complete, production-ready, secure and scalable HRMS application for Bally Jute Company Limited.
+
+The application must manage permanent workers, Badli workers, casual workers, temporary workers, contractual workers, apprentices, trainees, office staff, officers and management employees.
+
+The system must cover everything from employee recruitment, gate entry and biometric attendance to wage calculation, salary processing, payment, statutory compliance, retirement and full and final settlement.
+
+Do not create Company Master, Branch Master or Mill Master. This application is exclusively for one company and one mill.
+
+All modules must be integrated through a centralized relational database.
+2. Recommended technology
+- Desktop frontend: C# .NET WPF or WinUI.
+- Web frontend: React with TypeScript for employee and manager portals.
+- Backend: ASP.NET Core Web API.
+- Database: Microsoft SQL Server.
+- Reporting: RDLC, FastReport or equivalent.
+- Authentication: Secure role-based authentication.
+- Biometric connectivity: ADMS, TCP/IP, vendor SDK, REST API and file import.
+- Export formats: Excel, CSV and PDF.
+- Deployment: Local server with LAN and optional secure remote connectivity.
+- Background services: Automated attendance synchronization and processing.
+Use modular architecture, dependency injection, database migrations and transactional database operations.
+3. Common database standards
+Every applicable transactional table must contain:
+- Id – BIGINT primary key.
+- DocumentNo – Unique transaction number.
+- DocumentDate – Transaction date.
+- Status – Current workflow status.
+- CreatedBy – User foreign key.
+- CreatedAt – Creation timestamp.
+- ModifiedBy – User foreign key.
+- ModifiedAt – Modification timestamp.
+- ApprovedBy – Approving user.
+- ApprovedAt – Approval timestamp.
+- Remarks – NVARCHAR.
+- RowVersion – Concurrency control.
+Every applicable master table must contain:
+- Id.
+- Code.
+- Name.
+- Description.
+- IsActive.
+- CreatedBy.
+- CreatedAt.
+- ModifiedBy.
+- ModifiedAt.
+- RowVersion.
+Use DECIMAL(19,4) or an appropriate fixed precision for monetary calculations. Never use floating-point data types for wages or salary.
+
+Use DATE for business dates, DATETIME2 for timestamps and integer minutes for attendance duration.
+
+Maintain effective-from and effective-to dates for salary, designation, department, statutory rates, attendance rules and all other historical policies.
+
+Do not physically delete approved financial or attendance records. Use cancellation, reversal and amendment transactions.
+4. Organisation and general master tables
+Create the following tables:
+
+DepartmentMaster: DepartmentId, DepartmentCode, DepartmentName, ParentDepartmentId, HeadEmployeeId, CostCenterId.
+
+SectionMaster: SectionId, DepartmentId, SectionCode, SectionName, SectionHeadId.
+
+DesignationMaster: DesignationId, DesignationCode, DesignationName, GradeId.
+
+GradeMaster: GradeId, GradeCode, GradeName, GradeLevel, MinimumSalary, MaximumSalary.
+
+EmployeeCategoryMaster: CategoryId, CategoryCode, CategoryName, PayrollPolicyId, AttendancePolicyId.
+
+EmploymentTypeMaster: EmploymentTypeId, EmploymentTypeName, IsContractual, IsPermanent.
+
+WorkerTypeMaster: WorkerTypeId, WorkerTypeName, WageBasis, IsBadliWorker.
+
+CostCenterMaster: CostCenterId, CostCenterCode, CostCenterName, AccountsCode.
+
+WorkLocationMaster: LocationId, LocationCode, LocationName.
+
+WorkstationMaster: WorkstationId, SectionId, WorkstationName, MachineCode, Capacity.
+
+JobRoleMaster: JobRoleId, JobRoleName, DesignationId, SkillRequirement.
+
+SkillMaster: SkillId, SkillCode, SkillName, SkillCategory.
+
+SkillLevelMaster: SkillLevelId, LevelName, LevelRank.
+
+ReligionMaster: ReligionId, ReligionName. Enable only if a lawful business requirement exists.
+
+RelationshipMaster: RelationshipId, RelationshipName.
+
+BloodGroupMaster: BloodGroupId, BloodGroupName.
+
+QualificationMaster: QualificationId, QualificationName.
+
+DocumentTypeMaster: DocumentTypeId, DocumentName, IsMandatory, HasExpiry.
+
+BankMaster: BankId, BankName, BankCode.
+
+BankBranchMaster: BranchId, BankId, BranchName, IFSCCode.
+
+FinancialYearMaster: FinancialYearId, StartDate, EndDate, IsClosed.
+
+PayCycleMaster: PayCycleId, CycleName, Frequency, CutoffRule, PaymentRule.
+
+UnitOfMeasurementMaster: UnitId, UnitName, Symbol, DecimalPrecision.
+
+ReasonMaster: ReasonId, ReasonType, ReasonCode, ReasonName.
+
+NumberSeriesMaster: SeriesId, DocumentType, Prefix, NextNumber, ResetFrequency.
+
+SystemSettings: SettingId, SettingKey, SettingValue, DataType, IsEncrypted.
+5. Employee management tables
+EmployeeMaster:
+
+EmployeeId, EmployeeCode, TicketNo, LegacyEmployeeCode, FirstName, MiddleName, LastName, DisplayName, DateOfBirth, Gender, MobileNo, AlternateMobileNo, Email, PhotoPath, DateOfJoining, ConfirmationDate, EmploymentTypeId, CategoryId, WorkerTypeId, DepartmentId, SectionId, DesignationId, GradeId, CostCenterId, WorkLocationId, ReportingManagerId, ContractorId, PayCycleId, WageBasis, RetirementDate, LastWorkingDate, EmploymentStatus.
+
+EmployeePersonalDetails:
+
+EmployeeId, FatherName, MotherName, SpouseName, MaritalStatus, Nationality, BloodGroupId, EmergencyContactName, EmergencyContactNumber.
+
+EmployeeAddress: EmployeeAddressId, EmployeeId, AddressType, AddressLine1, AddressLine2, Village, PostOffice, PoliceStation, District, State, PINCode, Country.
+
+EmployeeIdentity: IdentityId, EmployeeId, IdentityType, EncryptedIdentityNumber, MaskedIdentityNumber, IssueDate, ExpiryDate, VerificationStatus.
+
+EmployeeBankAccount: EmployeeBankId, EmployeeId, BankId, BranchId, AccountHolderName, EncryptedAccountNumber, IFSCCode, AccountType, IsPrimary, VerificationStatus, EffectiveFrom, EffectiveTo.
+
+EmployeeStatutoryDetails: EmployeeId, UAN, PFNumber, ESICNumber, PAN, PFApplicable, PensionApplicable, ESIApplicable, PTApplicable, TDSApplicable, LWFApplicable, PFTrustApplicable, EffectiveFrom, EffectiveTo.
+
+EmployeeFamilyDetails: FamilyId, EmployeeId, MemberName, RelationshipId, DateOfBirth, IsDependent.
+
+EmployeeNominee: NomineeId, EmployeeId, NomineeName, RelationshipId, NominationType, SharePercentage, GuardianName, EffectiveFrom.
+
+EmployeeEducation: EducationId, EmployeeId, QualificationId, InstituteName, PassingYear, Grade.
+
+EmployeeExperience: ExperienceId, EmployeeId, PreviousEmployer, Designation, FromDate, ToDate, ExperienceDescription.
+
+EmployeeDocument: DocumentId, EmployeeId, DocumentTypeId, FilePath, FileHash, IssueDate, ExpiryDate, VerificationStatus.
+
+EmployeeSkill: EmployeeSkillId, EmployeeId, SkillId, SkillLevelId, CertificationDate, ExpiryDate.
+
+EmployeeMedicalFitness: FitnessId, EmployeeId, ExaminationDate, FitnessStatus, NextReviewDate, RestrictedWork, SecureDocumentId.
+
+EmployeeEmploymentHistory: HistoryId, EmployeeId, EffectiveFrom, EffectiveTo, DepartmentId, SectionId, DesignationId, GradeId, EmploymentTypeId, ManagerId, ChangeReason.
+
+EmployeeTransfer: TransferId, EmployeeId, OldDepartmentId, NewDepartmentId, OldSectionId, NewSectionId, EffectiveDate.
+
+EmployeePromotion: PromotionId, EmployeeId, OldDesignationId, NewDesignationId, OldGradeId, NewGradeId, EffectiveDate.
+
+EmployeeStatusHistory: StatusHistoryId, EmployeeId, OldStatus, NewStatus, EffectiveDate, ReasonId.
+
+EmployeeRejoining: RejoiningId, EmployeeId, PreviousEmploymentEndDate, RejoiningDate, ServiceContinuityFlag.
+
+EmployeeAssetAssignment: AssignmentId, EmployeeId, AssetCode, AssetName, IssueDate, ReturnDate, Condition.
+
+EmployeeUniformIssue: IssueId, EmployeeId, ItemName, Size, Quantity, IssueDate, NextIssueDate.
+
+EmployeeIDCard: CardId, EmployeeId, CardNumber, IssueDate, ExpiryDate, CardStatus.
+6. Recruitment and manpower planning
+Create:
+- ManpowerBudget: FinancialYearId, DepartmentId, DesignationId, SanctionedStrength, BudgetAmount.
+- ManpowerRequisition: DepartmentId, SectionId, DesignationId, RequiredCount, RequiredDate, Reason.
+- JobOpening: RequisitionId, JobTitle, VacancyCount, OpeningDate, ClosingDate.
+- CandidateMaster: CandidateId, CandidateName, Mobile, Email, Qualification, Experience.
+- JobApplication: CandidateId, JobOpeningId, ApplicationDate, Source, Status.
+- InterviewRoundMaster: RoundName, RoundSequence.
+- InterviewSchedule: ApplicationId, RoundId, InterviewDate, InterviewerId.
+- InterviewFeedback: InterviewId, SkillScore, TechnicalScore, Recommendation.
+- CandidateDocument: CandidateId, DocumentTypeId, FilePath.
+- CandidateOffer: ApplicationId, ProposedDesignationId, ProposedSalary, JoiningDate, OfferStatus.
+- RecruitmentAgencyMaster: AgencyName, ContactPerson, ContactNumber, AgreementExpiry.
+- RecruitmentExpense: ApplicationId, ExpenseType, Amount, ExpenseDate.
+- BackgroundVerification: CandidateId, VerificationType, VerificationStatus, VerifiedDate.
+- JoiningChecklistMaster: ChecklistName, IsMandatory, ResponsibleRoleId.
+- EmployeeOnboarding: EmployeeId, JoiningDate, InductionDate, CompletionStatus.
+- EmployeeOnboardingDetail: OnboardingId, ChecklistId, AssignedTo, DueDate, CompletedDate.
+Automatically convert an approved candidate into an employee without duplicate data entry.
+7. Biometric device management
+Create:
+
+BiometricDeviceMaster: DeviceId, DeviceCode, DeviceName, SerialNumber, Manufacturer, Model, IPAddress, Port, ConnectionType, LocationId, TimeZone, IsActive, LastSyncAt.
+
+BiometricEmployeeMapping: MappingId, DeviceId, DeviceUserCode, EmployeeId, EffectiveFrom, EffectiveTo.
+
+BiometricRawPunch: PunchId, DeviceId, DeviceUserCode, PunchDateTime, PunchDirection, VerificationMode, DeviceTransactionId, ReceivedAt, RawPayloadHash.
+
+BiometricSyncJob: JobId, DeviceId, StartedAt, CompletedAt, RecordCount, JobStatus.
+
+BiometricSyncLog: LogId, JobId, LogDateTime, LogType, LogMessage.
+
+BiometricPunchException: ExceptionId, PunchId, ExceptionType, ResolutionStatus, ResolvedBy.
+
+BiometricImportBatch: BatchId, FileName, FileHash, ImportedAt, TotalRows, SuccessfulRows, FailedRows.
+
+BiometricImportError: ErrorId, BatchId, RowNumber, ErrorMessage.
+
+BiometricDeviceHeartbeat: DeviceId, HeartbeatAt, DeviceStatus.
+
+Requirements:
+- Real-time automatic punch collection.
+- Offline device data recovery.
+- Duplicate punch prevention.
+- Multiple devices mapped to one employee.
+- Unknown employee punch alerts.
+- Device offline alerts.
+- Clock drift detection.
+- Immutable raw punch records.
+- Do not store fingerprint or facial templates in the HRMS unless independently justified and securely implemented.
+8. Shift and roster management
+Create:
+
+ShiftMaster: ShiftId, ShiftCode, ShiftName, StartTime, EndTime, CrossMidnight, StandardWorkingMinutes, BreakMinutes, ShiftAllowance.
+
+ShiftBreakMaster: BreakId, ShiftId, BreakStartTime, BreakEndTime, IsPaidBreak.
+
+ShiftPolicyMaster: PolicyId, PolicyName, LateGraceMinutes, EarlyGraceMinutes, HalfDayMinimumMinutes, FullDayMinimumMinutes, MaximumShiftMinutes, PunchPairingMethod.
+
+ShiftGroupMaster: GroupId, GroupName.
+
+ShiftGroupDetail: GroupId, ShiftId, SequenceNo.
+
+ShiftRotationMaster: RotationId, RotationName, CycleLength.
+
+ShiftRotationDetail: RotationId, CycleDay, ShiftId, IsWeeklyOff.
+
+EmployeeShiftAssignment: AssignmentId, EmployeeId, ShiftId, EffectiveFrom, EffectiveTo.
+
+EmployeeRotationAssignment: AssignmentId, EmployeeId, RotationId, EffectiveFrom, EffectiveTo.
+
+DutyRosterHeader: RosterId, DepartmentId, SectionId, FromDate, ToDate, VersionNo.
+
+DutyRosterDetail: RosterId, EmployeeId, DutyDate, ShiftId, WorkstationId, IsWeeklyOff.
+
+ShiftChangeRequest: RequestId, EmployeeId, DutyDate, ExistingShiftId, RequestedShiftId, Reason.
+
+ShiftSwapRequest: RequestId, EmployeeId, SwapEmployeeId, DutyDate, ShiftId, SwapShiftId, ConsentStatus.
+
+ShiftCoverageRequirement: DepartmentId, SectionId, ShiftId, RequiredWorkerCount, SkillId, EffectiveFrom.
+
+ShiftDeployment: DeploymentId, DutyDate, ShiftId, EmployeeId, SectionId, WorkstationId, JobRoleId.
+
+Support:
+- General shift.
+- A shift.
+- B shift.
+- C shift.
+- Night shift.
+- Split shift.
+- Rotational shift.
+- Double shift, only where legally permitted.
+- Temporary shift allocation.
+- Department-wise and machine-wise deployment.
+- Cross-midnight duty.
+- Badli worker replacement.
+Prevent overlapping duty assignments.
+9. Gate and time office management
+Create:
+- GateMaster: GateId, GateName, LocationId.
+- EmployeeGateAccess: EmployeeId, GateId, EffectiveFrom, EffectiveTo.
+- GateEntryLog: EmployeeId, GateId, EntryDateTime, ExitDateTime, EntryPurpose.
+- EmployeeGatePass: EmployeeId, PassDate, OutTime, ExpectedReturnTime, ActualReturnTime, PassType, Reason.
+- OfficialDutyPass: EmployeeId, DutyDate, Destination, FromTime, ToTime.
+- VisitorMaster: VisitorId, VisitorName, ContactNumber, Organisation.
+- VisitorPass: VisitorId, HostEmployeeId, GateId, EntryTime, ExitTime, Purpose.
+- WorkerEntryRestriction: EmployeeId, RestrictionReason, EffectiveFrom, EffectiveTo, AuthorizedBy.
+- GateExceptionLog: EmployeeId, GateId, ExceptionDateTime, ExceptionReason.
+Do not automatically treat every gate entry as payable work. Attendance must be determined by authorized duty and attendance policy.
+10. Attendance management
+AttendanceStatusMaster: StatusId, StatusCode, StatusName, IsPayable, PayableDayFraction.
+
+AttendancePolicyMaster: PolicyId, PolicyName, GraceRules, HalfDayRules, MissingPunchRule, WeeklyOffRule, HolidayRule, RoundingPolicyId.
+
+AttendanceStatusRule: RuleId, PolicyId, Priority, ConditionExpression, ResultStatusId.
+
+EmployeeAttendancePolicy: EmployeeId, PolicyId, EffectiveFrom, EffectiveTo.
+
+AttendanceProcessingBatch: BatchId, FromDate, ToDate, DepartmentId, ProcessingVersion, ProcessingStatus.
+
+AttendancePunchPair: PairId, EmployeeId, WorkDate, ShiftId, InPunchId, OutPunchId, InTime, OutTime, DurationMinutes.
+
+DailyAttendance: AttendanceId, EmployeeId, WorkDate, ShiftId, ScheduledIn, ScheduledOut, ActualIn, ActualOut, GrossMinutes, BreakMinutes, NetWorkingMinutes, LateMinutes, EarlyGoingMinutes, ShortfallMinutes, EligibleOTMinutes, AttendanceStatusId, PayableDayFraction, SourceBatchId, PolicyVersionId.
+
+DailyAttendanceSession: SessionId, AttendanceId, SessionNumber, StartTime, EndTime, WorkedMinutes, StatusId.
+
+AttendanceException: ExceptionId, EmployeeId, WorkDate, ExceptionType, ExistingValue, ResolutionStatus.
+
+AttendanceRegularisationHeader: RequestId, EmployeeId, RequestDate, RequestType, Reason, AttachmentId.
+
+AttendanceRegularisationDetail: RequestId, WorkDate, OldInTime, OldOutTime, NewInTime, NewOutTime, OldStatusId, RequestedStatusId.
+
+ManualAttendanceEntry: EntryId, EmployeeId, WorkDate, ShiftId, InTime, OutTime, AttendanceStatusId, ReasonId.
+
+AttendanceCorrectionHistory: CorrectionId, AttendanceId, PreviousVersion, NewVersion, CorrectionReason, ApprovalId.
+
+AttendanceMonthlySummary: SummaryId, EmployeeId, PayPeriodId, CalendarDays, ScheduledDays, PresentDays, AbsentDays, HalfDays, PaidLeaveDays, UnpaidLeaveDays, WeeklyOffDays, HolidayDays, PayableDays, LOPDays, TotalWorkingMinutes, ApprovedOTMinutes.
+
+AttendanceLock: LockId, PayPeriodId, DepartmentId, LockedBy, LockedAt, LockStatus.
+
+AttendanceReopenRequest: RequestId, LockId, Reason, ApprovalStatus.
+
+Attendance status codes:
+
+P – Present
+A – Absent
+HD – Half Day
+WO – Weekly Off
+H – Holiday
+PL – Privilege Leave
+CL – Casual Leave
+SL – Sick Leave
+LWP – Leave Without Pay
+OD – Official Duty
+CO – Compensatory Off
+MP – Missing Punch
+ML – Maternity Leave
+INJ – Injury Leave
+SUS – Suspension
+LO – Layoff
+STR – Strike
+NJD – Not Yet Joined
+SEP – Separated
+
+Keep status codes configurable. Payability must depend on the applicable policy rather than the status code alone.
+11. Holiday and weekly off management
+Create:
+- HolidayCalendarMaster: CalendarId, CalendarName, FinancialYearId.
+- HolidayCalendarDetail: CalendarId, HolidayDate, HolidayName, HolidayType, IsPaid.
+- EmployeeHolidayCalendar: EmployeeId, CalendarId, EffectiveFrom, EffectiveTo.
+- WeeklyOffPolicyMaster: PolicyId, PolicyName, RotationType.
+- WeeklyOffPolicyDetail: PolicyId, DayOfWeek, WeekNumber, IsWeeklyOff.
+- EmployeeWeeklyOffAssignment: EmployeeId, PolicyId, EffectiveFrom, EffectiveTo.
+- WeeklyOffChangeRequest: EmployeeId, ExistingOffDate, RequestedOffDate, Reason.
+- HolidayWorkRequest: EmployeeId, HolidayDate, ShiftId, Reason, ApprovedMinutes.
+12. Leave management
+Create:
+- LeaveTypeMaster: LeaveTypeId, LeaveCode, LeaveName, IsPaid, IsCarryForwardAllowed, IsEncashable.
+- LeavePolicyMaster: PolicyId, PolicyName, EligibilityRule, AccrualFrequency, ProrationRule.
+- LeavePolicyDetail: PolicyId, LeaveTypeId, AnnualEntitlement, MaximumCarryForward, MaximumAccumulation, MinimumServiceDays.
+- EmployeeLeavePolicy: EmployeeId, PolicyId, EffectiveFrom, EffectiveTo.
+- LeavePeriod: LeavePeriodId, StartDate, EndDate, Status.
+- LeaveOpeningBalance: EmployeeId, LeaveTypeId, LeavePeriodId, OpeningDays.
+- LeaveAccrual: EmployeeId, LeaveTypeId, AccrualDate, AccruedDays.
+- LeaveApplication: EmployeeId, LeaveTypeId, FromDate, ToDate, AppliedDays, Reason.
+- LeaveApplicationDetail: ApplicationId, LeaveDate, DayFraction, SessionType.
+- LeaveLedger: EmployeeId, LeaveTypeId, TransactionDate, CreditDays, DebitDays, SourceType, SourceId.
+- LeaveAdjustment: EmployeeId, LeaveTypeId, AdjustmentDate, AdjustmentDays, Reason.
+- LeaveCarryForward: EmployeeId, LeaveTypeId, FromPeriodId, ToPeriodId, CarryForwardDays, ExpiredDays.
+- LeaveEncashmentRequest: EmployeeId, LeaveTypeId, EncashmentDays, RatePerDay, Amount.
+- LeaveCancellation: LeaveApplicationId, CancellationDate, Reason.
+- CompOffCredit: EmployeeId, WorkedDate, ApprovedMinutes, CreditDays, ExpiryDate.
+- CompOffUtilisation: CompOffCreditId, LeaveApplicationId, UtilisedDays.
+- LeaveYearClosing: LeavePeriodId, ClosingDate, ProcessingStatus.
+Use a transactional leave ledger for all credits and debits. Never overwrite leave balances without creating an adjustment transaction.
+13. Overtime management
+Create:
+
+OvertimePolicyMaster: PolicyId, PolicyName, MinimumOTMinutes, DailyLimitMinutes, WeeklyLimitMinutes, ApprovalRequired, PreApprovalRequired, RoundingRuleId.
+
+OvertimeRateRule: RuleId, PolicyId, CategoryId, DayType, WageComponentBasis, RateMultiplier, EffectiveFrom, EffectiveTo.
+
+EmployeeOTPolicy: EmployeeId, PolicyId, EffectiveFrom, EffectiveTo.
+
+OvertimeRequisition: RequestId, DepartmentId, ShiftId, WorkDate, Reason.
+
+OvertimeRequisitionDetail: RequestId, EmployeeId, RequestedMinutes.
+
+OvertimeActual: OTId, AttendanceId, EmployeeId, WorkDate, ActualExtraMinutes, EligibleMinutes.
+
+OvertimeApproval: ApprovalId, OTId, ApprovedMinutes, RejectedMinutes, ApproverId, Reason.
+
+OvertimePayrollInput: InputId, EmployeeId, PayPeriodId, ApprovedMinutes, HourlyWageBasis, RateMultiplier, OTAmount.
+
+OvertimeAdjustment: EmployeeId, OriginalOTId, AdjustmentMinutes, AdjustmentAmount, Reason.
+
+OvertimeLimitException: EmployeeId, WorkDate, ApplicableLimit, ActualMinutes, ExceptionReason.
+
+Separate actual extra working time, eligible overtime, approved overtime and paid overtime.
+
+Never silently discard legally payable overtime due to missing management approval. Route such cases for compliance review.
+14. Contract and casual labour management
+Create:
+- ContractorMaster: ContractorId, ContractorCode, ContractorName, Address, PAN, GSTIN, ContactDetails, BankDetailsReference.
+- ContractorAgreement: ContractorId, AgreementNo, FromDate, ToDate, ContractType, PaymentTerms.
+- ContractorLicence: ContractorId, LicenceNumber, IssueDate, ExpiryDate, PermittedWorkerCount.
+- ContractorWorkOrder: ContractorId, WorkOrderNo, DepartmentId, FromDate, ToDate, ApprovedManpower.
+- ContractorWorkOrderRate: WorkOrderId, JobRoleId, RateType, Rate, EffectiveFrom.
+- ContractorWorkerAssignment: ContractorId, EmployeeId, WorkOrderId, FromDate, ToDate.
+- ContractorDailyDeployment: ContractorId, EmployeeId, WorkDate, ShiftId, SectionId.
+- ContractorAttendanceSummary: ContractorId, EmployeeId, PayPeriodId, PresentDays, ApprovedOTMinutes.
+- ContractorWageSheet: ContractorId, PayPeriodId, GrossWages, TotalDeductions, NetWages.
+- ContractorWageSheetDetail: WageSheetId, EmployeeId, PayableDays, BasicWages, OTAmount, GrossWages, Deductions, NetWages.
+- ContractorInvoiceHeader: ContractorId, InvoiceNo, InvoiceDate, WorkOrderId, ServiceAmount, TaxAmount, InvoiceTotal.
+- ContractorInvoiceDetail: InvoiceId, ServiceType, Quantity, Rate, Amount.
+- ContractorComplianceDocument: ContractorId, DocumentTypeId, CompliancePeriod, FilePath, VerificationStatus.
+- ContractorPaymentVerification: ContractorId, PayPeriodId, WageSheetId, PaymentDate, PaymentProof.
+- ContractorRating: ContractorId, ReviewDate, ComplianceScore, PerformanceScore.
+- BadliWorkerPool: EmployeeId, SkillId, Priority, AvailabilityStatus.
+- BadliWorkerAssignment: EmployeeId, ReplacedEmployeeId, WorkDate, ShiftId, DepartmentId, Reason.
+Separate contractor wages from contractor service charges and invoices. Prevent duplicate payment through the company payroll and contractor wage cycle.
+15. Jute manufacturing piece-rate wages
+This module is mandatory for applicable piece-rated departments.
+
+Create:
+
+ProductionActivityMaster: ActivityId, ActivityCode, ActivityName, DepartmentId, SectionId, UnitId.
+
+WageRateMaster: WageRateId, RateCode, CategoryId, JobRoleId, RateType, RateAmount, EffectiveFrom, EffectiveTo.
+
+PieceRateMaster: PieceRateId, ActivityId, ProductCode, QualityGrade, UnitId, RatePerUnit, EffectiveFrom, EffectiveTo.
+
+PieceRateSlab: SlabId, PieceRateId, MinimumQuantity, MaximumQuantity, RatePerUnit, CalculationMethod.
+
+ProductionTeamMaster: TeamId, TeamName, DepartmentId, SectionId.
+
+ProductionTeamMember: TeamId, EmployeeId, ShareWeight, EffectiveFrom, EffectiveTo.
+
+WorkerProductionEntry: EntryId, EmployeeId, WorkDate, ShiftId, ActivityId, ProductionOrderRef, MachineCode, ProducedQuantity, AcceptedQuantity, RejectedQuantity, UnitId.
+
+TeamProductionEntry: EntryId, TeamId, WorkDate, ShiftId, ActivityId, AcceptedQuantity, UnitId.
+
+TeamProductionDistribution: EntryId, EmployeeId, ShareWeight, AllocatedQuantity, WageAmount.
+
+ProductionVerification: EntryId, VerifiedQuantity, VerifiedBy, VerificationDate, Reason.
+
+DailyWageCalculation: EmployeeId, WorkDate, WageBasis, TimeRateWages, PieceRateWages, MinimumWageAdjustment, AllowanceAmount, TotalWages.
+
+MinimumWageRule: RuleId, EmploymentClassification, SkillCategory, ApplicableZone, MinimumRate, RateFrequency, EffectiveFrom, EffectiveTo, LegalReference.
+
+WageRevisionHistory: EmployeeId, PreviousRate, RevisedRate, EffectiveDate, RevisionReason.
+
+PieceRateAdjustment: EmployeeId, OriginalProductionEntryId, QuantityDifference, AmountDifference, Reason.
+
+Support individual piece-rate and group piece-rate payments.
+
+Calculate group wages according to authorized distribution weights.
+
+Validate wages against applicable minimum wage requirements.
+
+Allow production data integration from batching, drawing, spinning, winding, weaving, finishing, sewing, stitching, cutting, baling and packing sections where applicable.
+
+Do not count rejected or adjusted production without the authorized wage policy and legal validation.
+16. Production incentive management
+Create:
+- IncentiveSchemeMaster: SchemeId, SchemeName, SchemeType, EffectiveFrom, EffectiveTo.
+- IncentiveSlabMaster: SchemeId, FromAchievement, ToAchievement, IncentiveRate.
+- IncentiveEligibility: SchemeId, CategoryId, DepartmentId, JobRoleId.
+- ProductionTarget: DepartmentId, SectionId, ActivityId, WorkDate, ShiftId, TargetQuantity.
+- IncentiveAchievement: EmployeeId, SchemeId, PayPeriodId, TargetValue, ActualValue.
+- IncentiveCalculation: EmployeeId, SchemeId, PayPeriodId, AchievementPercentage, IncentiveAmount.
+- AttendanceIncentiveRule: SchemeId, MinimumPresentDays, MaximumAbsenceDays, IncentiveAmount.
+- IncentiveApproval: IncentiveCalculationId, ApprovedAmount, ApproverId.
+- IncentivePayrollInput: EmployeeId, PayPeriodId, IncentiveCalculationId, Amount.
+17. Salary structure and calculation engine
+Create:
+
+SalaryComponentMaster: ComponentId, ComponentCode, ComponentName, ComponentType, CalculationType, IsTaxable, IsStatutory, IsProrated, AffectsNetPay, CalculationSequence, RoundingRuleId.
+
+SalaryComponentFormula: FormulaId, ComponentId, FormulaExpression, EffectiveFrom, EffectiveTo, VersionNo.
+
+SalaryComponentDependency: ComponentId, DependsOnComponentId.
+
+SalaryStructureHeader: StructureId, StructureCode, StructureName, PayCycleId, CategoryId, EffectiveFrom, EffectiveTo.
+
+SalaryStructureDetail: StructureId, ComponentId, FixedAmount, Percentage, FormulaId, MinimumAmount, MaximumAmount.
+
+EmployeeSalaryAssignment: AssignmentId, EmployeeId, StructureId, MonthlyCTC, AnnualCTC, BaseSalary, EffectiveFrom, EffectiveTo.
+
+EmployeeSalaryComponentOverride: AssignmentId, ComponentId, OverrideAmount, OverrideFormulaId.
+
+SalaryRevisionHeader: RevisionId, EffectiveDate, RevisionType, Reason.
+
+SalaryRevisionDetail: RevisionId, EmployeeId, OldSalaryAssignmentId, NewSalaryAssignmentId, DifferenceAmount.
+
+PayrollCalculationPolicy: PolicyId, ProrationMethod, PayableDayMethod, Precision, NegativeSalaryRule.
+
+RoundingRuleMaster: RuleId, RuleName, RoundingMethod, DecimalPlaces, RoundToMultiple.
+
+SalaryComponentAccountMapping: ComponentId, ExpenseAccountCode, LiabilityAccountCode, CostCenterId.
+
+Earning components must support:
+- Basic pay.
+- Dearness allowance.
+- Variable dearness allowance.
+- House rent allowance.
+- Conveyance allowance.
+- Special allowance.
+- Washing allowance.
+- Shift allowance.
+- Night shift allowance.
+- Overtime wages.
+- Piece-rate wages.
+- Production incentive.
+- Attendance incentive.
+- Leave encashment.
+- Holiday wages.
+- Arrear wages.
+- Bonus.
+- Other approved earnings.
+Deduction components must support:
+- Employee PF.
+- Employee ESI.
+- Professional tax.
+- Labour welfare fund.
+- Income tax TDS.
+- Loan recovery.
+- Salary advance recovery.
+- Canteen recovery.
+- Authorized union subscription.
+- Authorized welfare deductions.
+- Other lawful recoveries.
+Employer contributions must be separately maintained and must not reduce employee net pay.
+
+Loss of pay must use either earnings proration or a separate deduction according to policy. Never apply both to the same absence.
+
+The formula engine must validate dependencies, prevent circular references and prohibit arbitrary SQL or executable code inside formulas.
+18. Loan and salary advance management
+Create:
+- LoanTypeMaster: LoanTypeId, LoanTypeName, MaximumAmount, MaximumInstallments, InterestMethod.
+- LoanApplication: EmployeeId, LoanTypeId, RequestedAmount, RequestedInstallments, Purpose.
+- LoanSanction: LoanApplicationId, SanctionedAmount, InterestRate, InstallmentCount.
+- LoanDisbursement: LoanSanctionId, DisbursementDate, DisbursedAmount, PaymentReference.
+- LoanRepaymentSchedule: LoanId, InstallmentNo, DueDate, PrincipalAmount, InterestAmount, TotalInstallment.
+- LoanRecovery: LoanId, PayPeriodId, RecoveredPrincipal, RecoveredInterest, PayrollResultId.
+- LoanLedger: LoanId, TransactionDate, TransactionType, DebitAmount, CreditAmount.
+- LoanReschedule: LoanId, RevisedInstallmentCount, EffectiveDate, Reason.
+- LoanClosure: LoanId, ClosureDate, ClosureAmount, ClosureReason.
+- SalaryAdvanceApplication: EmployeeId, RequestedAmount, Purpose.
+- SalaryAdvanceDisbursement: ApplicationId, ApprovedAmount, DisbursementDate.
+- SalaryAdvanceRecovery: AdvanceId, PayPeriodId, RecoveryAmount.
+- RecoveryPriorityMaster: ComponentId, Priority, MaximumRecoveryRule.
+Prevent duplicate loan deductions during payroll reprocessing.
+19. Complete payroll processing tables
+PayPeriod: PayPeriodId, PayCycleId, PeriodStart, PeriodEnd, AttendanceCutoffDate, ScheduledPayDate, PeriodStatus.
+
+PayrollRunHeader: PayrollRunId, PayPeriodId, RunType, RunNumber, VersionNo, ProcessingDate, PayrollStatus.
+
+PayrollRunEmployee: PayrollRunId, EmployeeId, EligibilityStatus, ProcessingStatus, HoldReason.
+
+PayrollAttendanceSnapshot: SnapshotId, PayrollRunId, EmployeeId, AttendanceSummaryId, PayableDays, LOPDays, WorkingMinutes, OTMinutes, SnapshotHash.
+
+PayrollSalarySnapshot: SnapshotId, PayrollRunId, EmployeeId, SalaryAssignmentId, SalaryVersion, BasicRate, GrossContractedSalary.
+
+PayrollInputHeader: InputBatchId, PayPeriodId, SourceType, ImportDate, ApprovalStatus.
+
+PayrollInputDetail: InputBatchId, EmployeeId, ComponentId, Quantity, Rate, Amount, SourceRecordId.
+
+PayrollVariableEarning: EmployeeId, PayPeriodId, ComponentId, Amount, Reason.
+
+PayrollVariableDeduction: EmployeeId, PayPeriodId, ComponentId, Amount, Reason.
+
+PayrollEmployeeResult: ResultId, PayrollRunId, EmployeeId, CalendarDays, PayableDays, LOPDays, GrossEarnings, TotalDeductions, NetPay, EmployerContribution, TotalEmployerCost.
+
+PayrollComponentResult: ResultId, ComponentId, CalculationBase, Quantity, Rate, FormulaVersionId, CalculatedAmount, FinalAmount.
+
+PayrollCalculationTrace: TraceId, ResultId, ComponentId, InputValues, AppliedFormula, IntermediateValue, FinalValue.
+
+PayrollStatutoryResult: ResultId, StatutoryRuleId, ContributionBase, EmployeeContribution, EmployerContribution, AdjustmentAmount.
+
+PayrollCostDistribution: ResultId, CostCenterId, DepartmentId, AllocationPercentage, AllocatedAmount.
+
+PayrollValidationError: PayrollRunId, EmployeeId, ErrorCode, ErrorDescription, Severity.
+
+PayrollException: PayrollRunId, EmployeeId, ExceptionType, ResolutionStatus.
+
+PayrollHold: EmployeeId, PayPeriodId, HoldReason, HoldAmount, ReleaseStatus.
+
+PayrollRelease: HoldId, ReleaseDate, ReleasedAmount, ApprovalId.
+
+PayrollApproval: PayrollRunId, ApprovalLevel, ApproverId, ApprovalDecision, ApprovalDate.
+
+PayrollLock: PayrollRunId, LockedAt, LockedBy, SnapshotHash.
+
+PayrollReopenRequest: PayrollRunId, Reason, ApprovalStatus.
+
+PayrollReversal: OriginalPayrollRunId, ReversalRunId, ReversalDate, Reason.
+
+PayslipHeader: PayslipId, PayrollResultId, PayslipNumber, GeneratedAt, PublishedAt, DocumentVersion.
+
+PayslipDetail: PayslipId, ComponentId, ComponentName, ComponentType, Amount, DisplaySequence.
+
+PayrollYTD: EmployeeId, FinancialYearId, ComponentId, YearToDateAmount.
+
+PayrollRunLog: PayrollRunId, EventTime, EventType, EventMessage.
+
+A completed payroll must preserve all historical calculation inputs, formula versions and statutory rate versions.
+20. Statutory compliance tables – India
+Create:
+- StatutorySchemeMaster: SchemeId, SchemeCode, SchemeName, AuthorityName.
+- StatutoryRuleVersion: SchemeId, EffectiveFrom, EffectiveTo, WageCeiling, EmployeeRate, EmployerRate, LegalReference, VerificationStatus.
+- StatutoryComponentMapping: RuleVersionId, ComponentId, IncludeInContributionBase.
+- EmployeeStatutoryEligibility: EmployeeId, SchemeId, EligibilityStatus, EffectiveFrom, EffectiveTo, Reason.
+- StatutoryContributionLedger: EmployeeId, PayPeriodId, SchemeId, ContributionBase, EmployeeAmount, EmployerAmount.
+- PFContributionDetail: EmployeeId, PayPeriodId, PFWages, EPSWages, EDLIWages, EmployeePF, EmployerEPF, EmployerEPS, NCPDays.
+- PFTrustMaster: TrustName, RegistrationNumber, EffectiveFrom.
+- PFTrustMember: TrustId, EmployeeId, MembershipNumber, JoiningDate.
+- PFTrustLedger: MemberId, TransactionDate, Contribution, Interest, Withdrawal, Adjustment.
+- PFReturnBatch: PayPeriodId, ReturnType, GeneratedDate, FilePath, SubmissionStatus.
+- PFReturnDetail: ReturnBatchId, EmployeeId, UAN, ContributionAmounts.
+- ESIContributionDetail: EmployeeId, PayPeriodId, ESIWages, EmployeeContribution, EmployerContribution, ContributionDays.
+- ESIContributionPeriod: StartDate, EndDate, BenefitPeriodStart, BenefitPeriodEnd.
+- ESIReturnBatch: PayPeriodId, GeneratedDate, SubmissionStatus.
+- ProfessionalTaxSlab: StateName, FromSalary, ToSalary, TaxAmount, EffectiveFrom, EffectiveTo.
+- ProfessionalTaxTransaction: EmployeeId, PayPeriodId, TaxableSalary, PTAmount.
+- LabourWelfareFundRule: StateName, EmployeeContribution, EmployerContribution, ContributionFrequency, EffectiveFrom.
+- LabourWelfareFundTransaction: EmployeeId, ContributionPeriod, EmployeeAmount, EmployerAmount.
+- StatutoryChallan: SchemeId, PayPeriodId, ChallanNumber, ChallanDate, ChallanAmount, PaymentReference.
+- StatutoryReturnSubmission: SchemeId, ReturnPeriod, ReturnReference, SubmissionDate, AcknowledgementPath.
+- ComplianceCalendar: ComplianceType, DueDate, ResponsibleUserId, CompletionStatus.
+- ComplianceDocument: ComplianceType, Period, DocumentPath, VerificationStatus.
+All statutory rates, wage ceilings, eligibility conditions and contribution rules must be effective-dated and configurable.
+
+Do not hardcode fixed PF, ESI, PT, LWF or TDS rates.
+
+Support exempted and unexempted PF arrangements where applicable.
+
+Before production deployment, verify all rules against current central and West Bengal legislation, notifications and applicable wage settlements.
+21. Income tax and TDS management
+Create:
+- TaxRegimeMaster: RegimeId, RegimeName, FinancialYearId.
+- IncomeTaxSlab: RegimeId, FromIncome, ToIncome, TaxRate.
+- IncomeTaxRule: RegimeId, RuleType, ThresholdAmount, Rate, EffectiveFrom.
+- TaxExemptionMaster: ExemptionCode, Description, MaximumAmount, RegimeId.
+- EmployeeTaxRegimeSelection: EmployeeId, FinancialYearId, RegimeId, DeclarationDate.
+- EmployeeTaxDeclaration: EmployeeId, FinancialYearId, RegimeId, DeclarationStatus.
+- EmployeeTaxDeclarationDetail: DeclarationId, ExemptionId, DeclaredAmount, ApprovedAmount.
+- TaxProofSubmission: DeclarationDetailId, ProofFilePath, VerificationStatus.
+- PreviousEmployerIncome: EmployeeId, FinancialYearId, GrossIncome, TDSDeducted, OtherRelevantAmounts.
+- EmployeeOtherIncome: EmployeeId, FinancialYearId, IncomeType, DeclaredAmount.
+- PerquisiteMaster: PerquisiteType, ValuationRule.
+- EmployeePerquisite: EmployeeId, FinancialYearId, PerquisiteTypeId, TaxableValue.
+- EmployeeTaxComputation: EmployeeId, FinancialYearId, ProjectedIncome, Exemptions, Deductions, TaxableIncome, TaxLiability, Cess, TaxAlreadyDeducted, BalanceTDS.
+- MonthlyTDSCalculation: EmployeeId, PayPeriodId, ProjectedAnnualTax, MonthlyTDS.
+- TDSChallan: ChallanNumber, ChallanDate, Amount, BankReference.
+- TDSReturnBatch: FinancialYearId, Quarter, ReturnType, SubmissionStatus.
+- TDSReturnEmployeeDetail: ReturnBatchId, EmployeeId, PAN, TaxableIncome, TDSAmount.
+- Form16Document: EmployeeId, FinancialYearId, PartAPath, PartBPath, PublishedDate.
+22. Arrear and supplementary payroll
+Create:
+- ArrearRunHeader: EffectiveFrom, EffectiveTo, PayPeriodId, ArrearReason.
+- ArrearEmployeeDetail: ArrearRunId, EmployeeId, OriginalPayrollResultId, RevisedAmount, OriginalAmount, DifferenceAmount.
+- ArrearComponentDetail: ArrearEmployeeId, ComponentId, OriginalAmount, RevisedAmount, DifferenceAmount.
+- ArrearStatutoryDetail: ArrearEmployeeId, SchemeId, OriginalContribution, RevisedContribution.
+- SupplementaryPayrollHeader: PayPeriodId, SupplementaryReason, PaymentDate.
+- SupplementaryPayrollDetail: SupplementaryPayrollId, EmployeeId, ComponentId, Amount.
+- RetroactivePayrollReference: OriginalResultId, RevisedResultId, AdjustmentSourceId.
+Never alter historical paid payroll directly. Generate a traceable differential adjustment.
+23. Bonus, gratuity and retirement
+Create:
+- BonusPolicyMaster: PolicyName, EligibilityRule, CalculationBasis, MinimumRate, MaximumRate, EffectiveFrom.
+- BonusPeriod: FinancialYearId, StartDate, EndDate.
+- BonusCalculation: EmployeeId, BonusPeriodId, EligibleWages, EligibleServiceDays, BonusRate, BonusAmount.
+- BonusPayment: BonusCalculationId, PaymentDate, PaymentAmount, PaymentReference.
+- GratuityPolicyMaster: PolicyName, EligibilityRule, WageBasisRule, ServiceCalculationRule, EffectiveFrom.
+- GratuityCalculation: EmployeeId, ExitDate, QualifyingService, ApplicableWages, GratuityAmount.
+- GratuityPayment: CalculationId, PaymentDate, Amount, Reference.
+- RetirementPolicy: CategoryId, RetirementAge, RetirementDateRule, EffectiveFrom.
+- RetirementForecast: EmployeeId, ExpectedRetirementDate, ReviewStatus.
+- SuperannuationContribution: EmployeeId, PayPeriodId, ContributionBase, ContributionAmount.
+Support applicable statutory provisions, wage settlements and company-specific benefit policies.
+24. Salary payment and accounts integration
+Create:
+- PaymentMethodMaster: MethodId, MethodName.
+- SalaryPaymentBatch: PaymentBatchId, PayrollRunId, PaymentDate, PaymentMethodId, TotalAmount.
+- SalaryPaymentDetail: PaymentBatchId, PayrollResultId, EmployeeId, BankAccountId, PayableAmount, PaymentStatus.
+- BankExportFormatMaster: BankId, FormatName, FormatVersion, FileType.
+- BankExportBatch: PaymentBatchId, ExportDate, FilePath, FileHash.
+- BankPaymentResponse: PaymentDetailId, BankReference, ResponseDate, ResponseCode.
+- SalaryPaymentReconciliation: PaymentDetailId, PaidAmount, ReconciledAmount, DifferenceAmount.
+- SalaryPaymentFailure: PaymentDetailId, FailureReason, RetryStatus.
+- SalaryPaymentRetry: OriginalPaymentDetailId, NewPaymentBatchId, RetryDate.
+- PayrollJournalHeader: PayrollRunId, PostingDate, JournalReference, PostingStatus.
+- PayrollJournalDetail: JournalId, AccountCode, CostCenterId, DebitAmount, CreditAmount.
+- ERPIntegrationLog: InterfaceName, SourceRecordId, ExternalReference, SyncStatus, ErrorMessage.
+Enforce maker-checker approval for payment and bank account changes.
+
+Maintain separate statuses for salary processed, salary approved, salary payable, payment initiated, payment successful and payment reconciled.
+25. Canteen and employee welfare
+Create:
+- CanteenItemMaster: ItemCode, ItemName, UnitPrice.
+- CanteenRateMaster: ItemId, CategoryId, EmployeeRate, CompanySubsidy, EffectiveFrom.
+- CanteenMealSlot: SlotName, StartTime, EndTime.
+- CanteenTransaction: EmployeeId, TransactionDateTime, ItemId, Quantity, EmployeeAmount, SubsidyAmount.
+- CanteenPayrollSummary: EmployeeId, PayPeriodId, RecoverableAmount.
+- WelfareSchemeMaster: SchemeName, EligibilityRule, BenefitType.
+- EmployeeWelfareClaim: EmployeeId, SchemeId, ClaimDate, ClaimedAmount, ApprovedAmount.
+- EmployeeTransportRoute: RouteName, PickupPoint, DropPoint.
+- EmployeeTransportAssignment: EmployeeId, RouteId, EffectiveFrom, EffectiveTo.
+- TransportRecovery: EmployeeId, PayPeriodId, RecoveryAmount.
+- UnionMembership: EmployeeId, UnionId, EffectiveFrom, EffectiveTo, DeductionAuthorizationId.
+- UnionMaster: UnionId, UnionName, SubscriptionPolicy.
+Restrict union, medical and other sensitive employee information to authorized HR personnel. Do not use sensitive information for unrelated employment decisions.
+26. Training, skill and safety
+Create:
+- TrainingCourseMaster: CourseName, TrainingType, DurationHours, SkillId.
+- TrainingSession: CourseId, TrainerName, StartDate, EndDate, Location.
+- TrainingParticipant: SessionId, EmployeeId, AttendanceStatus.
+- TrainingAssessment: ParticipantId, Score, Result.
+- TrainingCertification: EmployeeId, CourseId, CertificateNo, IssueDate, ExpiryDate.
+- SkillAssessment: EmployeeId, SkillId, AssessedLevel, AssessmentDate.
+- SafetyInduction: EmployeeId, InductionDate, InstructorId, CompletionStatus.
+- PPEItemMaster: ItemName, ReplacementCycle.
+- EmployeePPEIssue: EmployeeId, PPEItemId, Quantity, IssueDate, ReplacementDate.
+- SafetyIncident: IncidentDateTime, DepartmentId, SectionId, IncidentType.
+- SafetyIncidentEmployee: IncidentId, EmployeeId, InjuryClassification, LostWorkDays.
+- SafetyIncidentInvestigation: IncidentId, RootCause, CorrectiveAction, CompletionDate.
+- OccupationalHealthReview: EmployeeId, ReviewDate, FitnessStatus, NextReviewDate.
+- WorkPermitHeader: PermitType, DepartmentId, WorkDescription, ValidFrom, ValidTo.
+- WorkPermitEmployee: PermitId, EmployeeId, AuthorizationStatus.
+27. Performance and disciplinary management
+Create:
+- AppraisalCycle: CycleName, StartDate, EndDate.
+- KPIMaster: KPIName, MeasurementUnit, Weightage.
+- EmployeeGoal: EmployeeId, AppraisalCycleId, KPIId, TargetValue.
+- EmployeeGoalAchievement: GoalId, AchievementValue, Evidence.
+- EmployeeAppraisal: EmployeeId, AppraisalCycleId, FinalRating, ReviewStatus.
+- AppraisalDetail: AppraisalId, KPIId, Score, ReviewerComments.
+- PerformanceImprovementPlan: EmployeeId, StartDate, EndDate, ImprovementTarget.
+- GrievanceCategoryMaster: CategoryName, ConfidentialityLevel.
+- EmployeeGrievance: EmployeeId, CategoryId, ComplaintDate, Description, ResolutionStatus.
+- GrievanceAction: GrievanceId, ActionDate, ActionTaken, ResponsibleUserId.
+- DisciplinaryCase: EmployeeId, IncidentDate, CaseType, Allegation, CaseStatus.
+- ShowCauseNotice: CaseId, NoticeDate, ResponseDueDate.
+- DisciplinaryResponse: CaseId, ResponseDate, ResponseText.
+- DisciplinaryHearing: CaseId, HearingDate, ProceedingReference.
+- DisciplinaryAction: CaseId, ActionType, EffectiveFrom, EffectiveTo, ApprovalId.
+No automatic punitive action or wage deduction without authorized review and applicable legal process.
+28. Separation and full and final settlement
+Create:
+- EmployeeResignation: EmployeeId, ResignationDate, ProposedLastWorkingDate, Reason.
+- EmployeeSeparation: EmployeeId, SeparationType, LastWorkingDate, EffectiveDate.
+- NoticePeriodCalculation: SeparationId, RequiredNoticeDays, ServedNoticeDays, ShortfallDays.
+- ExitChecklistMaster: ChecklistName, ResponsibleDepartmentId.
+- EmployeeExitClearance: SeparationId, ChecklistId, ClearanceStatus, ClearedBy.
+- ExitInterview: SeparationId, InterviewDate, Feedback.
+- FinalSettlementHeader: SettlementId, SeparationId, SettlementDate, TotalEarnings, TotalDeductions, NetSettlement.
+- FinalSettlementDetail: SettlementId, ComponentId, CalculationReference, Amount.
+- FinalSettlementApproval: SettlementId, ApproverId, ApprovalStatus.
+- FinalSettlementPayment: SettlementId, PaymentDate, PaymentAmount, PaymentReference.
+- ServiceCertificate: EmployeeId, IssueDate, DocumentPath.
+- RelievingLetter: EmployeeId, IssueDate, DocumentPath.
+- ExperienceCertificate: EmployeeId, IssueDate, DocumentPath.
+Final settlement should consider unpaid wages, approved overtime, arrears, earned benefits, leave encashment, gratuity, authorized recoveries, notice adjustment and outstanding loans.
+
+Prevent duplicate payments through both regular payroll and settlement payroll.
+29. Employee and manager self-service
+Create:
+- EmployeeSelfServiceAccount: EmployeeId, UserId, AccountStatus.
+- EmployeeProfileChangeRequest: EmployeeId, FieldName, ExistingValue, ProposedValue, ApprovalStatus.
+- EmployeeRequestHeader: EmployeeId, RequestType, RequestDate, RequestStatus.
+- EmployeeRequestDetail: RequestId, AttributeName, AttributeValue.
+- Announcement: Title, Message, PublishFrom, PublishTo.
+- AnnouncementAudience: AnnouncementId, DepartmentId, CategoryId.
+- AnnouncementAcknowledgement: AnnouncementId, EmployeeId, AcknowledgedAt.
+- EmployeeHelpdeskTicket: EmployeeId, TicketCategory, Subject, Description, TicketStatus.
+- HelpdeskReply: TicketId, RepliedBy, ReplyText, ReplyDate.
+- EmployeeDocumentRequest: EmployeeId, DocumentTypeId, RequestDate, IssueStatus.
+Employees can view their own attendance, roster, leave balance, overtime, payslips, loans, tax declarations and service documents.
+
+Managers can view only authorized reporting employees and departmental records.
+
+Provide English, Bengali and Hindi language support.
+30. Administration, security and approval workflow
+Create:
+- UserMaster: UserId, Username, PasswordHash, EmployeeId, IsActive.
+- RoleMaster: RoleId, RoleName.
+- PermissionMaster: PermissionId, ModuleCode, ActionCode.
+- UserRoleMapping: UserId, RoleId.
+- RolePermissionMapping: RoleId, PermissionId.
+- UserDepartmentAccess: UserId, DepartmentId.
+- UserSession: UserId, SessionTokenHash, LoginAt, ExpiryAt.
+- LoginHistory: UserId, LoginTime, IPAddress, LoginStatus.
+- WorkflowMaster: WorkflowId, WorkflowName, DocumentType.
+- WorkflowVersion: WorkflowId, VersionNo, EffectiveFrom.
+- WorkflowStep: WorkflowVersionId, StepNo, ApproverRoleId, ApprovalType.
+- WorkflowCondition: StepId, ConditionExpression, Priority.
+- WorkflowInstance: WorkflowVersionId, DocumentType, DocumentId, CurrentStep, Status.
+- WorkflowAction: InstanceId, StepId, ActionBy, ActionType, ActionDate, Remarks.
+- ApprovalDelegation: FromUserId, ToUserId, EffectiveFrom, EffectiveTo.
+- NotificationTemplate: TemplateCode, Subject, TemplateBody, Channel.
+- NotificationQueue: RecipientId, TemplateId, ScheduledAt, DeliveryStatus.
+- NotificationLog: NotificationId, DeliveryDate, ResponseStatus.
+- DocumentAttachment: DocumentType, DocumentId, FilePath, FileHash, UploadedBy.
+- AuditLog: UserId, TableName, RecordId, Action, EventDateTime, CorrelationId.
+- AuditFieldChange: AuditLogId, FieldName, OldValue, NewValue.
+- ImportBatch: ModuleCode, FileName, ImportDate, ImportStatus.
+- ImportError: BatchId, RowNumber, FieldName, ErrorDescription.
+- ScheduledJob: JobName, ScheduleExpression, IsActive.
+- ScheduledJobHistory: JobId, StartedAt, CompletedAt, Status.
+- BackupHistory: BackupDate, BackupType, FileReference, VerificationStatus.
+- IntegrationConfiguration: IntegrationName, Endpoint, EncryptedCredentials, IsActive.
+- DataRetentionPolicy: RecordType, RetentionPeriod, LegalHoldRule.
+- SensitiveDataAccessLog: UserId, RecordType, RecordId, AccessDate, AccessPurpose.
+Passwords must be securely hashed. Never store plain-text passwords. Encrypt bank account numbers, identity numbers, sensitive records and integration credentials.
+31. All essential transaction forms
+Develop professional master and transaction screens for:
+Employee management
+Employee Registration, Employee Profile, Worker Ticket Registration, Employee Document Verification, Bank Account Update, Statutory Registration, Nominee Registration, Transfer, Promotion, Salary Revision, Rejoining and ID Card Generation.
+Time office management
+Biometric Device Setup, Device User Mapping, Live Punch Monitor, Punch Import, Raw Punch Viewer, Unknown Punch Resolution, Duty Roster, Shift Assignment, Shift Change, Badli Assignment, Daily Attendance Entry, Bulk Attendance, Auto Attendance Processing, Attendance Exception Dashboard, Missing Punch Correction, Gate Pass, Official Duty, Monthly Attendance Verification and Attendance Lock.
+Leave and overtime
+Leave Policy, Leave Opening Balance, Leave Application, Leave Approval, Leave Adjustment, Leave Encashment, Carry Forward, Comp-Off Credit, Overtime Requisition, Overtime Approval, Overtime Calculation and Overtime Register.
+Worker wages
+Daily Wage Rate Setup, Piece Rate Setup, Minimum Wage Setup, Individual Production Entry, Team Production Entry, Production Verification, Team Wage Distribution, Daily Wage Calculation, Weekly Wage Calculation, Production Incentive and Waste/Quality Adjustment Review.
+Payroll
+Salary Component Setup, Formula Designer, Salary Structure, Employee Salary Assignment, Variable Earning Entry, Variable Deduction Entry, Loan Recovery, Advance Recovery, Pay Period Creation, Payroll Input Validation, Payroll Simulation, Payroll Processing, Employee Calculation Details, Payroll Variance Review, Payroll Approval, Payroll Lock, Payslip Generation, Salary Hold, Salary Release, Arrear Calculation, Supplementary Payroll, Payroll Reversal, Bank Advice Generation and Accounts Posting.
+Compliance
+PF Rule Configuration, ESI Rule Configuration, PT Slab Setup, LWF Setup, Tax Regime Setup, Income Tax Slab Setup, Tax Declaration, Tax Proof Verification, Statutory Contribution Calculation, PF ECR Export, ESI Report Generation, Statutory Challan Recording, TDS Return Preparation, Bonus Calculation, Gratuity Calculation and Compliance Calendar.
+Exit management
+Resignation, Retirement Processing, Termination Record, Exit Clearance, Notice Pay Calculation, Final Settlement, Settlement Approval, Settlement Payment and Service Certificate Generation.
+32. Mandatory database relationships
+DepartmentMaster 1:N SectionMaster.
+
+DepartmentMaster 1:N EmployeeMaster.
+
+EmployeeMaster 1:N EmployeeEmploymentHistory.
+
+EmployeeMaster 1:N EmployeeSalaryAssignment.
+
+EmployeeMaster 1:N EmployeeBankAccount.
+
+EmployeeMaster 1:N BiometricEmployeeMapping.
+
+BiometricDeviceMaster 1:N BiometricRawPunch.
+
+EmployeeMaster 1:N DailyAttendance.
+
+DailyAttendance 1:N AttendancePunchPair through explicit attendance linkage.
+
+ShiftMaster 1:N DutyRosterDetail.
+
+EmployeeMaster 1:N DutyRosterDetail.
+
+EmployeeMaster 1:N LeaveApplication.
+
+LeaveApplication 1:N LeaveApplicationDetail.
+
+EmployeeMaster 1:N LeaveLedger.
+
+DailyAttendance 1:N OvertimeActual.
+
+OvertimeActual 1:N OvertimeApproval.
+
+SalaryStructureHeader 1:N SalaryStructureDetail.
+
+SalaryComponentMaster 1:N SalaryStructureDetail.
+
+PayPeriod 1:N PayrollRunHeader.
+
+PayrollRunHeader 1:N PayrollEmployeeResult.
+
+PayrollEmployeeResult 1:N PayrollComponentResult.
+
+PayrollEmployeeResult 1:N PayrollStatutoryResult.
+
+PayrollEmployeeResult 1:N PayrollCalculationTrace.
+
+PayrollEmployeeResult 1:N PayrollCostDistribution.
+
+PayrollEmployeeResult 1:N PayslipHeader for historical document versions.
+
+PayrollEmployeeResult 1:N SalaryPaymentDetail for partial payments or retries.
+
+ContractorMaster 1:N ContractorWorkerAssignment.
+
+ContractorMaster 1:N ContractorWorkOrder.
+
+ProductionTeamMaster 1:N ProductionTeamMember.
+
+TeamProductionEntry 1:N TeamProductionDistribution.
+
+EmployeeMaster 1:N WorkerProductionEntry.
+
+EmployeeMaster 1:N LoanSanction through loan applications.
+
+LoanSanction 1:N LoanRepaymentSchedule.
+
+EmployeeMaster 1:N EmployeeSeparation.
+
+EmployeeSeparation 1:N FinalSettlementHeader for controlled settlement versions.
+
+Implement physical foreign keys, appropriate deletion restrictions, unique constraints and indexes.
+
+Do not use employee code, ticket number, UAN or other changeable business identifiers as relational primary keys.
+33. Critical attendance calculation logic
+1. Collect immutable raw biometric punches.
+2. Identify the employee using device mapping.
+3. Resolve the authorized duty roster for the employee.
+4. Determine the duty date, including overnight shifts.
+5. Identify valid IN and OUT punch pairs.
+6. Detect duplicates, missing punches and overlapping intervals.
+7. Calculate gross working time.
+8. Deduct applicable unpaid breaks.
+9. Calculate net working time.
+10. Apply grace period and attendance policy.
+11. Calculate late coming, early going and shortfall minutes.
+12. Determine full-day or half-day attendance.
+13. Integrate approved leave and official duty.
+14. Identify eligible overtime.
+15. Route exceptions for human approval.
+16. Generate final daily attendance.
+17. Generate pay-period attendance summary.
+18. Lock verified attendance before payroll.
+A night shift beginning on one date and ending the next morning must be processed using the authorized duty date rather than creating an incorrect absence on the first date.
+34. Payroll calculation logic
+For every employee:
+1. Determine payroll eligibility.
+2. Load effective-dated salary and wage policies.
+3. Freeze verified attendance inputs.
+4. Determine payable days or payable working hours.
+5. Calculate time-rate, daily-rate or piece-rate earnings.
+6. Apply valid wage proration.
+7. Include approved overtime.
+8. Include eligible shift and production incentives.
+9. Apply minimum wage safeguards.
+10. Include arrears and additional earnings.
+11. Calculate statutory contribution bases.
+12. Calculate employee statutory deductions.
+13. Calculate employer statutory contributions separately.
+14. Calculate income tax withholding.
+15. Calculate authorized loans and recoveries.
+16. Calculate gross earnings.
+17. Calculate total lawful deductions.
+18. Calculate net salary.
+19. Apply configured monetary rounding.
+20. Validate abnormal or negative net salary.
+21. Generate department-wise cost allocation.
+22. Generate calculation audit trail.
+23. Compare with previous payroll.
+24. Obtain maker-checker approval.
+25. Lock approved payroll.
+26. Generate payslips.
+27. Generate bank payment batch.
+28. Generate accounting journals.
+29. Reconcile actual payments.
+30. Generate statutory reports.
+Basic formula:
+
+Gross Earnings = Regular Earnings + Overtime + Incentives + Additional Earnings + Arrears.
+
+Total Deductions = Employee Statutory Deductions + TDS + Authorized Recoveries.
+
+Net Pay = Gross Earnings − Total Deductions.
+
+Total Employer Cost = Gross Earnings + Employer Contributions + Other Applicable Employer Costs.
+
+Never use one generic daily wage divisor for every employee. Support calendar-day, scheduled-day, contractual-day and hourly wage calculation policies as applicable.
+35. Reports and MIS requirements
+Generate all reports with department, section, employee category, worker type, shift, date range, pay period and contractor filters where applicable.
+Employee reports
+Employee Master Register, Employee Personal Register, Employee Strength Report, Department-Wise Worker Strength, Designation-Wise Strength, New Joining Report, Resignation Report, Retirement Forecast, Employee Transfer Report, Promotion Report, Service Length Report, Employee Document Expiry Report, Nominee Report and Missing Statutory Details Report.
+Attendance reports
+Daily Muster Roll, Monthly Muster Roll, Daily Attendance Register, Monthly Attendance Register, Shift-Wise Attendance, Department-Wise Attendance, Present List, Absent List, Half-Day List, Missing Punch Report, Late Coming Report, Early Going Report, Working Hours Report, Attendance Exception Report, Continuous Absence Report, Shift Coverage Report, Weekly Off Report and Biometric Device Status Report.
+Leave reports
+Leave Register, Leave Balance Report, Leave Ledger, Leave Accrual Report, Leave Utilisation Report, Leave Encashment Report, Leave Expiry Report and Comp-Off Register.
+Overtime reports
+Daily OT Report, Weekly OT Report, Monthly OT Register, Department-Wise OT Cost, Employee-Wise OT Hours, Overtime Approval Pending Report, Excess OT Limit Report and Unpaid Approved OT Report.
+Factory wage reports
+Daily Wage Sheet, Weekly Wage Sheet, Fortnightly Wage Sheet, Piece-Rate Register, Worker Production Register, Team Production Register, Production Incentive Register, Minimum Wage Difference Report, Worker Deployment Register, Badli Worker Register, Machine-Wise Labour Cost and Labour Cost Per Unit of Production.
+Payroll reports
+Salary Register, Wage Register, Earnings Register, Deduction Register, Net Salary Register, Department-Wise Salary Summary, Employee-Wise Salary History, Payslip, Payroll Variance Report, Salary Revision Report, Salary Hold Register, Salary Release Register, Negative Salary Report, Loan Recovery Register, Advance Recovery Register, Arrear Register, Supplementary Payroll Register, CTC Report and Payroll Cost Center Report.
+Statutory reports
+PF Contribution Register, PF ECR Export, EPS Contribution Report, ESI Contribution Register, Professional Tax Register, Labour Welfare Fund Register, TDS Register, Tax Computation Statement, Form 16 Records, Bonus Register, Gratuity Register, Statutory Challan Register, Contractor Compliance Report and legally applicable employee and wage registers.
+Accounts reports
+Bank Advice, Salary Payment Register, Failed Salary Payment Report, Payment Reconciliation Report, Payroll Journal Voucher, Payroll Liability Report, Department-Wise Labour Expense and Outstanding Employee Recovery Report.
+Management reports
+Actual vs Sanctioned Manpower, Absenteeism Analysis, Labour Turnover, Overtime Cost Trend, Wage Cost Trend, Manpower Productivity, Attendance Percentage, Cost Per Department, Cost Per Shift, Cost Per Production Unit, Contractor Cost Analysis and Retirement Forecast.
+
+Every statutory report format must be validated against the applicable official requirements before use.
+36. Dashboard requirements
+Create separate dashboards for HR, Time Office, Payroll, Accounts, Department Head, Management and Employee Self-Service.
+
+Display:
+- Total active employees.
+- Permanent workers.
+- Badli workers.
+- Casual workers.
+- Contract workers.
+- Staff and officers.
+- Today's present workers.
+- Today's absent workers.
+- Today on leave.
+- Today's shift-wise manpower.
+- Required versus available manpower.
+- Missing punches.
+- Late arrivals.
+- Pending attendance approvals.
+- Pending leave approvals.
+- Pending overtime approvals.
+- Estimated wage cost.
+- Current payroll gross wages.
+- Total deductions.
+- Net payable salary.
+- Employer contribution.
+- Pending statutory liabilities.
+- Pending salary payments.
+- Compliance due dates.
+- Upcoming retirements.
+- Expiring employee documents.
+- Device connectivity status.
+Provide interactive charts, drill-down functionality, date filters and export facilities.
+37. UI and user experience
+Design a premium, professional industrial ERP interface.
+
+Use:
+- Collapsible left navigation.
+- Module-wise menus.
+- Global search.
+- Tabbed transaction screens.
+- Advanced data grids.
+- Frozen columns.
+- Sorting and filtering.
+- Column chooser.
+- Excel import and export.
+- Bulk editing where authorized.
+- Keyboard shortcuts.
+- Employee photo preview.
+- Status indicators.
+- Print preview.
+- Approval timeline.
+- Audit history.
+- Responsive employee portal.
+- Bengali, Hindi and English localization.
+- Light mode and dark mode.
+Provide standard Save, Edit, Submit, Approve, Reject, Cancel, Print, Export, Refresh and View History actions as applicable.
+
+The application must be fast for time office operators handling large numbers of daily transactions.
+38. Mandatory validations
+- Prevent duplicate employee codes and active worker ticket numbers.
+- Prevent overlapping employee salary assignments.
+- Prevent overlapping duty rosters.
+- Prevent duplicate biometric imports.
+- Prevent duplicate finalized payroll for the same employee, period and run type.
+- Prevent double payment across regular, supplementary and settlement payroll.
+- Prevent leave credits and debits from becoming inconsistent.
+- Prevent duplicate statutory contributions.
+- Prevent double loan recovery.
+- Prevent duplicate bank payment execution.
+- Prevent unauthorized attendance correction after payroll lock.
+- Prevent unauthorized salary modification.
+- Prevent invalid formula dependencies.
+- Validate statutory wage bases.
+- Validate minimum wage eligibility.
+- Validate nomination percentages.
+- Validate payment journal debit and credit equality.
+- Require approval of sensitive data changes.
+- Preserve all historical versions.
+- Ensure payroll reprocessing is idempotent.
+- Ensure database backups can be restored successfully.
+39. Mandatory test cases
+Create automated tests covering:
+
+Normal duty, night duty crossing midnight, duplicate punches, missing IN, missing OUT, half-day duty, paid leave, unpaid leave, holiday work, weekly off work, late arrival, approved overtime, overtime limit exceptions, new joining mid-period, resignation mid-period, wage revision mid-period, group piece-rate wages, minimum wage adjustments, retrospective wage revisions, PF eligibility changes, ESI contribution-period rules, loan recovery, partial payment, failed bank payment, supplementary payroll, full and final settlement, payroll reversal and locked attendance correction.
+
+Include concurrency tests, failed transaction rollback tests, security tests, backup restoration tests and reconciliation tests.
+40. Final development deliverables
+Generate the project in controlled phases.
+
+Deliver:
+1. Complete software requirement specification.
+2. Module hierarchy.
+3. All master and transaction forms.
+4. Complete database data dictionary.
+5. Every SQL table with column data types.
+6. Primary keys and foreign keys.
+7. Unique constraints and indexes.
+8. Entity relationship diagrams.
+9. SQL Server database migration scripts.
+10. Required database views and stored procedures.
+11. Backend API documentation.
+12. Fully functional frontend.
+13. Biometric integration service.
+14. Attendance calculation service.
+15. Payroll formula calculation engine.
+16. Statutory calculation engine.
+17. Approval workflow engine.
+18. Reports and print formats.
+19. Excel import templates.
+20. Role and permission matrix.
+21. Security controls.
+22. Automated test suite.
+23. Sample demonstration data.
+24. Installation guide.
+25. Backup and recovery guide.
+26. User operation manual.
+Do not generate only a visual prototype or dummy dashboard. Every form must be connected to the actual database and backend business logic.
+
+Do not skip validations, statutory configuration, approval workflow or audit trail.
+
+Where company policies or legal requirements have not been provided, create configurable rules and clearly identify the outstanding decisions instead of inventing values.
+
+The final application must be a complete, integrated, maintainable industrial HRMS, attendance, wages and payroll management system named VELORA for Bally Jute Company Limited.
+
+
+
+
+
+5. Most important database relationship diagram
+This is the central relationship structure that connects time office, HR, payroll and accounts.
+Conceptual data flow; physical database relationships should follow the foreign-key specifications in the prompt.
+6. Live payroll calculation example
+Here is a simplified interactive example of how the payroll calculation engine should behave.
+Worker wage simulator
+Payable days
+26
+
+
+
+Daily wage (₹)
+
+
+Approved overtime hours
+20 hours
+
+
+
+Illustrative OT multiplier2×
+
+
+Incentives (₹)
+
+
+Total deductions (₹)
+
+
+
+Regular wages
+
+₹14,300
+
+Overtime wages
+
+₹2,750
+
+Incentives
+
+₹1,500
+
+Gross wages
+
+₹18,550
+
+Total deductions
+
+−₹1,800
+
+
+Net payable wages₹16,750
+
+
+
+🟢 Net wages
+🟠 Deductions
+
+This example assumes eight standard working hours per day. The rates and deductions are illustrative, not a verified statutory wage calculation.
+7. Recommended development sequence
+Do not start developing every module simultaneously. Complete the foundation and establish accurate attendance calculations before implementing payroll.
+1
+
+Phase 1Database & Employee Foundation
+
+Masters, employee registration, users, permissions, approvals
+
+
+
+2
+
+Phase 2Time Office & Attendance
+
+Biometric integration, shift roster, punch processing, attendance
+
+
+
+3
+
+Phase 3Leave, Overtime & Worker Wages
+
+Leave ledger, OT approvals, Badli workers, piece-rate wages
+
+
+
+4
+
+Phase 4Payroll & Compliance
+
+Salary engine, PF, ESI, PT, TDS, arrears and loans
+
+
+
+5
+
+Phase 5Payment & Accounts
+
+Bank advice, payslips, accounting, reconciliation
+
+
+
+6
+
+Phase 6Complete HRMS
+
+Recruitment, training, welfare, performance, employee portal
+
+
+
+7
+
+Phase 7Testing & Production Deployment
+
+Parallel payroll, statutory validation, security and recovery tests
+
+
+
+8. Official portals for statutory integration
+Your development team should use these government portals to validate statutory rules and report formats.
+Department	Official website
+EPFO – Provident Fund	epfindia.gov.in
+ESIC	esic.gov.in
+Income Tax Department	incometax.gov.in
+TRACES	tdscpc.gov.in
+Ministry of Labour	labour.gov.in
+West Bengal Labour Department	wblabour.gov.in
+West Bengal Professional Tax	wbprofessiontax.gov.in
+Shram Suvidha	shramsuvidha.gov.in
+
+9. My recommendation for VELORA
+For Bally Jute Company Limited, the most important differentiating features should be:
+- Industrial time office: Automatic biometric attendance with cross-midnight shift processing.
+- Jute-specific wage engine: Daily wages, Badli workers, piece-rate wages and production-linked incentives.
+- Dynamic payroll calculation: Configurable formulas instead of hardcoded salary calculations.
+- Complete audit trail: Trace every rupee of salary back to its original attendance, production or approved financial transaction.
+- Production ERP integration: Import worker deployment and production quantity from your existing production software.
+- Parallel payroll testing: Compare VELORA against your existing payroll for at least two complete payroll cycles before switching.
+Research and design limitations: I reviewed selected public HRMS documentation and manufacturing software references, not every portal or proprietary database. The above is a proposed logical database specification, not executable SQL DDL. The technology stack, single-mill setup and VELORA branding are design assumptions based on your existing software project. Actual wage agreements, biometric machine models, statutory applicability, shift rules and PF trust arrangements must be confirmed before development is finalized.
+
+The objective should be to build a complete Human Resources + Time Office + Industrial Wage Management + Payroll + Statutory Compliance ERP, rather than just another attendance and salary application.
